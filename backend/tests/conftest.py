@@ -15,7 +15,8 @@ from app.services.users import create_user
 PASSWORD = "CorrectHorse42"
 # Tests use in-memory SQLite unless TEST_DATABASE_URL points at a disposable database
 # (CI also runs the suite against PostgreSQL). Every table is dropped after each test.
-TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "sqlite:///:memory:")
+# Unset or empty means in-memory SQLite; CI also runs the suite on PostgreSQL.
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or "sqlite:///:memory:"
 
 
 @pytest.fixture

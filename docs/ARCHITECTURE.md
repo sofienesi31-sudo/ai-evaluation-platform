@@ -73,7 +73,8 @@ ai-evaluation-platform/
 │   │   ├── quality/              # configurable QC rules
 │   │   ├── importers/            # JSON / JSONL dataset parsing & validation
 │   │   └── exports/              # CSV / JSON / JSONL serializers
-│   ├── scripts/seed.py           # creates demo users + loads sample datasets
+│   ├── scripts/                  # create_user (admin/reviewer accounts), seed_samples
+│   ├── Dockerfile                # API image; migrates on start (docker-entrypoint.sh)
 │   └── tests/                    # unit/ and api/ test packages
 ├── frontend/
 │   ├── src/
@@ -82,10 +83,13 @@ ai-evaluation-platform/
 │   │   ├── features/             # workspace, tasks, datasets, history, analytics…
 │   │   ├── hooks/ lib/ types/
 │   │   └── test/
-│   └── vite.config.ts
+│   ├── vite.config.ts
+│   ├── Dockerfile                # build, then serve with nginx
+│   └── nginx.conf                # static files, /api proxy, security headers
 ├── sample_data/                  # SYNTHETIC demonstration datasets (JSONL)
-├── docs/                         # architecture, methodology, API notes
-├── docker-compose.yml
+├── docs/ARCHITECTURE.md          # this document
+├── docker-compose.yml            # PostgreSQL + API + nginx
+├── .env.example                  # Compose secrets; backend/.env.example for local dev
 └── .github/workflows/ci.yml
 ```
 
@@ -357,11 +361,15 @@ return `{items, total, page, page_size}`. Errors use a single envelope
   one transaction (all-or-nothing).
 * Code in prompts/responses is **stored and displayed as text only**; nothing submitted
   is ever executed by the server.
-* No credentials in the repo: `.env.example` lists variables. Public sign-up only ever
+* No credentials in the repo: the `.env.example` files list variables, and Compose
+  refuses to start until `POSTGRES_PASSWORD` and `JWT_SECRET` are set. Public sign-up only ever
   creates `evaluator` accounts; admins/reviewers are created with
   `scripts/create_user.py`, which reads the password from `AIEP_PASSWORD` or a prompt,
   never from a command-line argument.
 * Timestamps are stored and returned as explicit UTC on every database backend.
+* nginx sends a Content-Security-Policy that allows only same-origin scripts (no
+  inline scripts, so the pre-paint theme script is a separate file), plus
+  `X-Frame-Options: DENY` and `nosniff`. The API container runs as a non-root user.
 * Migrations on SQLite run with foreign-key enforcement off and end with
   `PRAGMA foreign_key_check`: batch mode rebuilds a table by dropping it, and an
   enforced `DROP` would cascade into every table that references it. A test upgrades a
@@ -433,7 +441,7 @@ Policy.
 | 4 | Frontend shell, auth, workspace, tasks, history | Vitest component + workflow tests; end-to-end manual check |
 | 5 | Dataset import, sample data (≥50 tasks), analytics, exports | Import/export tests; charts render real data |
 | 6 | Agreement (Cohen/Fleiss), disagreement review, QC, assignment | Kappa tests against hand-computed values |
-| 7 | Test hardening, edge cases, fix failures | Full suite green in CI |
+| 7 | Test hardening, edge cases, fix failures | Full suite green on SQLite and PostgreSQL |
 | 8 | README, CONTRIBUTING, LICENSE, Docker, CI workflow | `docker compose up` documented; CI passing |
 
 ## 12. Testing
@@ -451,4 +459,29 @@ Policy.
 
 The backend suite uses in-memory SQLite by default. Set `TEST_DATABASE_URL` to a
 disposable PostgreSQL database to run the same tests there; CI does both.
+
+## 13. Deployment and CI
+
+`docker compose up` runs three containers:
+
+| Service | Image | Role |
+|---------|-------|------|
+| `db` | `postgres:17-alpine` | Data in the `db-data` volume; health-checked with `pg_isready` |
+| `backend` | `backend/Dockerfile` | Runs `alembic upgrade head`, then Uvicorn on port 8000 (not published) |
+| `frontend` | `frontend/Dockerfile` | nginx on port 80 (published as 8080): the built app, `/api`, `/docs` and `/health` proxied to the API |
+
+Each service starts only once the one before it reports healthy. Because the browser
+talks only to nginx, the API sees same-origin requests and runs with no CORS origins.
+The backend image is built from the repository root so that `seed_samples` can read
+`sample_data/`.
+
+The [CI workflow](../.github/workflows/ci.yml) runs on every push to `main` and every
+pull request:
+
+1. **Backend**, twice: on in-memory SQLite (with ruff) and on a PostgreSQL 17 service
+   container through `TEST_DATABASE_URL`, both with coverage.
+2. **Frontend:** type-check, Vitest and the production build.
+3. **Docker**, after both pass: build the images, start the stack with
+   `docker compose up --wait`, and check `/health`, the app shell and an
+   unauthenticated API call (401).
 
