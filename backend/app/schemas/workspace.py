@@ -43,6 +43,13 @@ class SubmittedEvaluation(BaseModel):
     scores: list[SubmittedScore]
 
 
+class ScoringSettings(BaseModel):
+    """Lets the client preview the same aggregation the server applies on submit."""
+
+    safety_gate_threshold: int
+    safety_gate_cap: float
+
+
 class WorkspaceView(BaseModel):
     assignment_id: uuid.UUID
     project_id: uuid.UUID
@@ -53,4 +60,5 @@ class WorkspaceView(BaseModel):
     left: WorkspaceResponse
     right: WorkspaceResponse
     criteria: list[CriterionRead]
+    scoring: ScoringSettings
     submitted: SubmittedEvaluation | None = None

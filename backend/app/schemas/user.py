@@ -16,6 +16,15 @@ class UserRead(ORMModel):
     created_at: datetime
 
 
+class UserDirectoryEntry(ORMModel):
+    """Minimal public profile used when assigning work."""
+
+    id: uuid.UUID
+    full_name: str
+    email: str
+    role: UserRole
+
+
 class UserUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=1, max_length=200)
     role: UserRole | None = None

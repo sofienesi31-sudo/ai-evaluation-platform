@@ -1,0 +1,78 @@
+import { api, type Query } from "./client";
+import type {
+  Assignment,
+  Criterion,
+  CriterionInput,
+  DirectoryUser,
+  EvaluationDetail,
+  EvaluationRead,
+  EvaluationSubmit,
+  Page,
+  Project,
+  ProjectSettings,
+  QueueItem,
+  TaskCreate,
+  TaskRead,
+  TaskSummary,
+  TokenResponse,
+  User,
+  UserRole,
+  WorkspaceView,
+} from "./types";
+
+export const authApi = {
+  login: (email: string, password: string) =>
+    api<TokenResponse>("/auth/login", { method: "POST", body: { email, password } }),
+  register: (body: { email: string; full_name: string; password: string }) =>
+    api<User>("/auth/register", { method: "POST", body }),
+  me: () => api<User>("/auth/me"),
+};
+
+export const usersApi = {
+  list: (query: Query) => api<Page<User>>("/users", { query }),
+  directory: () => api<DirectoryUser[]>("/users/directory"),
+  update: (id: string, body: Partial<{ role: UserRole; is_active: boolean; full_name: string }>) =>
+    api<User>(`/users/${id}`, { method: "PATCH", body }),
+};
+
+export const projectsApi = {
+  list: () => api<Project[]>("/projects"),
+  get: (id: string) => api<Project>(`/projects/${id}`),
+  create: (body: Partial<ProjectSettings> & { name: string }) =>
+    api<Project>("/projects", { method: "POST", body }),
+  update: (id: string, body: Partial<ProjectSettings> & { name?: string }) =>
+    api<Project>(`/projects/${id}`, { method: "PATCH", body }),
+  criteria: (id: string) => api<Criterion[]>(`/projects/${id}/criteria`),
+  replaceCriteria: (id: string, criteria: CriterionInput[]) =>
+    api<Criterion[]>(`/projects/${id}/criteria`, { method: "PUT", body: { criteria } }),
+};
+
+export const tasksApi = {
+  list: (query: Query) => api<Page<TaskSummary>>("/tasks", { query }),
+  get: (id: string) => api<TaskRead>(`/tasks/${id}`),
+  create: (body: TaskCreate) => api<TaskRead>("/tasks", { method: "POST", body }),
+  remove: (id: string) => api<void>(`/tasks/${id}`, { method: "DELETE" }),
+  assignments: (id: string) => api<Assignment[]>(`/tasks/${id}/assignments`),
+  assign: (id: string, evaluatorIds: string[]) =>
+    api<{ created: Assignment[]; skipped_evaluator_ids: string[] }>(`/tasks/${id}/assignments`, {
+      method: "POST",
+      body: { evaluator_ids: evaluatorIds },
+    }),
+};
+
+export const queueApi = {
+  mine: (status?: string) => api<QueueItem[]>("/assignments/me", { query: { status } }),
+  claimNext: (projectId: string) =>
+    api<Assignment>("/assignments/next", { method: "POST", query: { project_id: projectId } }),
+};
+
+export const workspaceApi = {
+  get: (assignmentId: string) => api<WorkspaceView>(`/workspace/${assignmentId}`),
+};
+
+export const evaluationsApi = {
+  submit: (body: EvaluationSubmit) =>
+    api<EvaluationDetail>("/evaluations", { method: "POST", body }),
+  list: (query: Query) => api<Page<EvaluationRead>>("/evaluations", { query }),
+  get: (id: string) => api<EvaluationDetail>(`/evaluations/${id}`),
+};

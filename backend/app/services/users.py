@@ -53,6 +53,12 @@ def list_users(db: Session, *, offset: int, limit: int) -> tuple[list[User], int
     return list(users), total
 
 
+def active_directory(db: Session) -> list[User]:
+    return list(
+        db.scalars(select(User).where(User.is_active.is_(True)).order_by(User.full_name)).all()
+    )
+
+
 def update_user(db: Session, actor: User, user_id: uuid.UUID, data: UserUpdate) -> User:
     user = db.get(User, user_id)
     if user is None:

@@ -1,0 +1,244 @@
+// Mirrors the backend's Pydantic schemas (backend/app/schemas).
+
+export type UserRole = "admin" | "reviewer" | "evaluator";
+
+export interface User {
+  id: string;
+  email: string;
+  full_name: string;
+  role: UserRole;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface DirectoryUser {
+  id: string;
+  full_name: string;
+  email: string;
+  role: UserRole;
+}
+
+export interface TokenResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  user: User;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  page_size: number;
+  pages: number;
+}
+
+export interface ProjectSettings {
+  description: string;
+  blind_mode: boolean;
+  reveal_identity_after_submit: boolean;
+  annotations_per_task: number;
+  safety_gate_threshold: number;
+  safety_gate_cap: number;
+  qc_config: Record<string, unknown>;
+}
+
+export interface Project extends ProjectSettings {
+  id: string;
+  name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Criterion {
+  id: string;
+  key: string;
+  name: string;
+  description: string;
+  guidelines: string;
+  score_anchors: Record<string, string>;
+  weight: number;
+  allow_na: boolean;
+  position: number;
+}
+
+export type CriterionInput = Omit<Criterion, "id" | "position">;
+
+export type TaskStatus = "pending" | "assigned" | "completed" | "reviewed";
+export type Slot = "A" | "B";
+
+export interface TaskSummary {
+  id: string;
+  project_id: string;
+  dataset_id: string | null;
+  external_id: string | null;
+  prompt: string;
+  category: string;
+  language: string;
+  status: TaskStatus;
+  created_at: string;
+}
+
+export interface ResponseRead {
+  id: string;
+  slot: Slot;
+  model_name: string;
+  content: string;
+}
+
+export interface TaskRead extends TaskSummary {
+  reference_answer: string | null;
+  reference_sources: string[];
+  instructions: string;
+  extra: Record<string, unknown>;
+  responses: ResponseRead[];
+  updated_at: string;
+}
+
+export interface TaskCreate {
+  project_id: string;
+  external_id?: string | null;
+  prompt: string;
+  category: string;
+  language: string;
+  reference_answer?: string | null;
+  reference_sources?: string[];
+  instructions?: string;
+  responses: { slot: Slot; model_name: string; content: string }[];
+}
+
+export type AssignmentStatus = "assigned" | "in_progress" | "completed";
+
+export interface Assignment {
+  id: string;
+  task_id: string;
+  evaluator_id: string;
+  status: AssignmentStatus;
+  created_at: string;
+  opened_at: string | null;
+  completed_at: string | null;
+}
+
+export interface QueueItem {
+  assignment_id: string;
+  task_id: string;
+  project_id: string;
+  project_name: string;
+  category: string;
+  language: string;
+  prompt_preview: string;
+  status: AssignmentStatus;
+  assigned_at: string;
+}
+
+export type Side = "left" | "right";
+export type DisplayPreference =
+  | "left_better"
+  | "right_better"
+  | "both_good"
+  | "both_poor"
+  | "cannot_determine";
+export type Preference = "a_better" | "b_better" | "both_good" | "both_poor" | "cannot_determine";
+export type Confidence = "very_low" | "low" | "medium" | "high" | "very_high";
+export type EvaluationStatus = "submitted" | "flagged" | "reviewed";
+
+export interface WorkspaceResponse {
+  side: Side;
+  label: string;
+  content: string;
+  model_name: string | null;
+}
+
+export interface SubmittedScore {
+  criterion_key: string;
+  side: Side;
+  score: number | null;
+  not_applicable: boolean;
+  justification: string | null;
+}
+
+export interface SubmittedEvaluation {
+  evaluation_id: string;
+  preference: DisplayPreference;
+  explanation: string;
+  confidence: Confidence;
+  overall_score_left: number | null;
+  overall_score_right: number | null;
+  scores: SubmittedScore[];
+}
+
+export interface WorkspaceView {
+  assignment_id: string;
+  project_id: string;
+  project_name: string;
+  blind_mode: boolean;
+  status: AssignmentStatus;
+  task: {
+    prompt: string;
+    category: string;
+    language: string;
+    instructions: string;
+    reference_answer: string | null;
+    reference_sources: string[];
+  };
+  left: WorkspaceResponse;
+  right: WorkspaceResponse;
+  criteria: Criterion[];
+  scoring: { safety_gate_threshold: number; safety_gate_cap: number };
+  submitted: SubmittedEvaluation | null;
+}
+
+export interface ScoreInput {
+  criterion_key: string;
+  side: Side;
+  score: number | null;
+  not_applicable: boolean;
+  justification: string | null;
+}
+
+export interface EvaluationSubmit {
+  assignment_id: string;
+  preference: DisplayPreference;
+  explanation: string;
+  confidence: Confidence;
+  scores: ScoreInput[];
+}
+
+export interface EvaluationRead {
+  id: string;
+  task_id: string;
+  task_external_id: string | null;
+  project_id: string;
+  category: string;
+  language: string;
+  evaluator_id: string;
+  evaluator_name: string;
+  status: EvaluationStatus;
+  confidence: Confidence;
+  display_preference: DisplayPreference;
+  overall_score_left: number | null;
+  overall_score_right: number | null;
+  preference: Preference | null;
+  overall_score_a: number | null;
+  overall_score_b: number | null;
+  model_left: string | null;
+  model_right: string | null;
+  explanation: string;
+  submitted_at: string;
+  duration_seconds: number | null;
+  qc_flags: unknown[];
+}
+
+export interface ScoreRead {
+  criterion_key: string;
+  criterion_name: string;
+  side: Side;
+  slot: Slot | null;
+  score: number | null;
+  not_applicable: boolean;
+  justification: string | null;
+}
+
+export interface EvaluationDetail extends EvaluationRead {
+  scores: ScoreRead[];
+}

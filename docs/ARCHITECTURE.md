@@ -285,16 +285,44 @@ return `{items, total, page, page_size}`. Errors use a single envelope
 
 ## 10. Frontend
 
-Routes: `/login`, `/` (dashboard), `/workspace/:assignmentId`, `/tasks`, `/datasets`,
-`/history`, `/analytics`, `/disagreements`, `/settings`. Data fetching via TanStack
-Query; routing via React Router; forms validated client-side and server-side.
+React 19 + TypeScript (strict) + Vite, Tailwind CSS v4, React Router 7 (data router, so
+`useBlocker` can guard unsaved work), TanStack Query for server state, lucide icons.
 
-**Workspace design** (the priority screen): prompt pinned in a collapsible header;
-two response panes side by side with independent scroll and an optional
-"sync scroll" toggle; rubric in a right-hand drawer, scored per side with the anchored
-guidelines a click away; stacked layout on narrow screens; keyboard shortcuts for
-scores; preference + explanation + confidence at the bottom; client-side validation
-mirrors the server rules; unsaved-changes guard.
+| Route | Who | Purpose |
+|-------|-----|---------|
+| `/login` | public | Sign in / create an evaluator account |
+| `/` | all | Dashboard: open assignments, claim next task per project, recent evaluations; task status counts for reviewers |
+| `/queue` | all | Own assignments (open / completed / all) and "claim next task" |
+| `/workspace/:assignmentId` | assignee | The evaluation workspace |
+| `/history`, `/history/:id` | all (own) / reviewers (all) | Filterable, sortable, paginated history; filters live in the URL |
+| `/tasks` | reviewer+ | Task management: filters, create task, detail drawer with assignment and delete |
+| `/settings` | all; admin sections | Theme, profile; admins edit project settings, the rubric (weights shown as shares) and users |
+
+Pages for datasets, analytics and disagreement review are added in Phases 5–6; the
+navigation only lists pages that exist.
+
+**Workspace design** (the priority screen):
+
+* Prompt, instructions and reference material in a collapsible panel at the top.
+* Two response panes, side by side or stacked, each scrolling independently with an
+  optional proportional "sync scroll". Fenced code is rendered as code blocks; all
+  content is rendered as text, never HTML. Arabic and other RTL languages get `dir="rtl"`.
+* The rubric sits in a sticky side panel so scores stay next to the text being read.
+  Score buttons are native radio groups (arrow keys move between scores, screen readers
+  announce the anchor text). Guidelines and 1–5 anchors expand per criterion.
+* A live 0–100 score per response previews the server's aggregation, including the
+  safety cap. The server recomputes on submit; the client value is never sent.
+* Validation mirrors the server: every criterion scored or N/A (where allowed),
+  preference chosen, explanation ≥ 40 characters, confidence chosen. Submitting shows
+  every problem and focuses the first one, then asks for confirmation.
+* Leaving with unsubmitted input asks first (in-app navigation and tab close).
+* After submission the panel becomes a read-only summary, with model names if the
+  project reveals them, and a "Next task" button.
+
+Session tokens are kept in `localStorage`. That is simple and adequate for this
+portfolio project; it is readable by any script running on the page, so a production
+deployment should prefer an `HttpOnly` cookie together with a strict Content Security
+Policy.
 
 ## 11. Phase plan
 

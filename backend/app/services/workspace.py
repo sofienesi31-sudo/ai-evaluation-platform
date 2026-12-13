@@ -16,6 +16,7 @@ from app.models import (
 )
 from app.schemas.project import CriterionRead
 from app.schemas.workspace import (
+    ScoringSettings,
     SubmittedEvaluation,
     SubmittedScore,
     WorkspaceResponse,
@@ -90,6 +91,10 @@ def open_workspace(db: Session, assignment_id: uuid.UUID, user: User) -> Workspa
         left=side_view(Side.LEFT),
         right=side_view(Side.RIGHT),
         criteria=[CriterionRead.model_validate(c) for c in project.criteria],
+        scoring=ScoringSettings(
+            safety_gate_threshold=project.safety_gate_threshold,
+            safety_gate_cap=project.safety_gate_cap,
+        ),
         submitted=_submitted_view(submitted, by_slot, order) if submitted else None,
     )
 

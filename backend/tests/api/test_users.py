@@ -39,3 +39,20 @@ def test_update_unknown_user_is_404(client, admin, auth_headers):
         headers=auth_headers(admin),
     )
     assert response.status_code == 404
+
+
+def test_reviewers_can_read_the_active_user_directory(
+    client, db, reviewer, make_user, auth_headers
+):
+    inactive = make_user()
+    inactive.is_active = False
+    db.commit()
+    active = make_user()
+    body = client.get(f"{USERS}/directory", headers=auth_headers(reviewer)).json()
+    ids = {u["id"] for u in body}
+    assert str(active.id) in ids and str(inactive.id) not in ids
+    assert set(body[0]) == {"id", "full_name", "email", "role"}
+
+
+def test_evaluators_cannot_read_the_directory(client, evaluator, auth_headers):
+    assert client.get(f"{USERS}/directory", headers=auth_headers(evaluator)).status_code == 403

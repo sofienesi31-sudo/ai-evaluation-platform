@@ -20,3 +20,15 @@ uv run uvicorn app.main:app --reload      # API on http://localhost:8000, docs a
 
 Configuration is read from environment variables or `backend/.env`; see
 [.env.example](.env.example).
+
+## Frontend quick start
+
+Requires Node 20+. With the API running on port 8000:
+
+```bash
+cd frontend
+npm install
+npm run dev          # http://localhost:5173 (proxies /api to the backend)
+npm test             # Vitest component and workflow tests
+npm run build        # type-check and production build
+```

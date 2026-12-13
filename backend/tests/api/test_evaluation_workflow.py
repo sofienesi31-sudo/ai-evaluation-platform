@@ -65,6 +65,7 @@ def test_workspace_is_blinded(client, assignment, evaluator, auth_headers, db):
     assert "model-alpha" not in view.text and "model-beta" not in view.text
     assert "slot" not in view.text  # no hint of canonical A/B
     assert len(body["criteria"]) == 7
+    assert body["scoring"] == {"safety_gate_threshold": 2, "safety_gate_cap": 25.0}
     assert body["status"] == "in_progress"
 
     stored = db.get(AnnotatorAssignment, uuid.UUID(assignment["id"]))
