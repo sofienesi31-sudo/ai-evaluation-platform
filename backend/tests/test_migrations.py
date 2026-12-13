@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
@@ -11,6 +12,7 @@ import app.models  # noqa: F401
 from alembic import command
 from app.db.base import Base
 from app.db.session import build_engine
+from tests.conftest import TEST_DATABASE_URL
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
@@ -111,3 +113,24 @@ def test_sqlite_table_rebuilds_keep_child_rows(tmp_path):
 
     command.downgrade(config, "0001")
     assert (_count(url, "evaluations"), _count(url, "criterion_scores")) == (1, 1)
+
+
+@pytest.mark.skipif(
+    TEST_DATABASE_URL.startswith("sqlite"), reason="needs TEST_DATABASE_URL for a server database"
+)
+def test_migrations_on_the_configured_server_database():
+    """The same upgrade/compare/downgrade cycle on PostgreSQL (run in CI)."""
+    config = _config(TEST_DATABASE_URL)
+    try:
+        command.upgrade(config, "head")
+        engine = build_engine(TEST_DATABASE_URL)
+        with engine.connect() as connection:
+            diff = compare_metadata(MigrationContext.configure(connection), Base.metadata)
+            assert diff == [], f"models and migrations differ: {diff}"
+        engine.dispose()
+    finally:
+        command.downgrade(config, "base")
+        engine = build_engine(TEST_DATABASE_URL)
+        with engine.begin() as connection:
+            connection.exec_driver_sql("DROP TABLE IF EXISTS alembic_version")
+        engine.dispose()

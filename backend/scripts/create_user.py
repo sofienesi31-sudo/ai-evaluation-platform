@@ -11,6 +11,8 @@ import getpass
 import os
 import sys
 
+from pydantic import ValidationError
+
 from app.core.config import get_settings
 from app.core.errors import ConflictError
 from app.db.session import build_engine, build_session_factory
@@ -28,7 +30,13 @@ def main() -> int:
 
     password = os.environ.get("AIEP_PASSWORD") or getpass.getpass("Password: ")
     # Reuse the API's validation rules for email and password strength.
-    data = RegisterRequest(email=args.email, full_name=args.name, password=password)
+    try:
+        data = RegisterRequest(email=args.email, full_name=args.name, password=password)
+    except ValidationError as exc:
+        for error in exc.errors():
+            field = ".".join(str(part) for part in error["loc"])
+            print(f"error: {field}: {error['msg'].removeprefix('Value error, ')}", file=sys.stderr)
+        return 2
 
     engine = build_engine(get_settings().database_url)
     with build_session_factory(engine)() as db:

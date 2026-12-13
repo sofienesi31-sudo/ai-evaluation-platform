@@ -1,3 +1,4 @@
+import os
 from collections.abc import Callable, Iterator
 
 import pytest
@@ -12,13 +13,16 @@ from app.models import User, UserRole
 from app.services.users import create_user
 
 PASSWORD = "CorrectHorse42"
+# Tests use in-memory SQLite unless TEST_DATABASE_URL points at a disposable database
+# (CI also runs the suite against PostgreSQL). Every table is dropped after each test.
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "sqlite:///:memory:")
 
 
 @pytest.fixture
 def settings() -> Settings:
     return Settings(
         environment="test",
-        database_url="sqlite:///:memory:",
+        database_url=TEST_DATABASE_URL,
         jwt_secret="test-secret-that-is-long-enough-for-hs256-0123456789",
     )
 

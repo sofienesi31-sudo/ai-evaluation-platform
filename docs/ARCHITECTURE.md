@@ -435,3 +435,20 @@ Policy.
 | 6 | Agreement (Cohen/Fleiss), disagreement review, QC, assignment | Kappa tests against hand-computed values |
 | 7 | Test hardening, edge cases, fix failures | Full suite green in CI |
 | 8 | README, CONTRIBUTING, LICENSE, Docker, CI workflow | `docker compose up` documented; CI passing |
+
+## 12. Testing
+
+| Layer | What is tested | Where |
+|-------|----------------|-------|
+| Pure logic | Scoring and the safety gate, blinding maps, dataset parsing, metrics, κ statistics (against published worked examples), QC rules | `backend/tests/unit` |
+| API | Every workflow end to end through HTTP, including imports, exports, analytics, disagreements and adjudication | `backend/tests/api` |
+| Access | A table of every route and its minimum role; the test fails if a route is added without an entry. Deactivation, forged and malformed tokens, and roles read from the database rather than the token | `tests/api/test_permissions.py` |
+| Blinding | Every endpoint an evaluator can call is searched for model names, canonical A/B fields and task metadata, before and after submitting, across both presented orders | `tests/api/test_blinding_leaks.py` |
+| Limits | Pagination bounds on every list, oversized text, Unicode/RTL through import and every export, empty-database reports, the error envelope | `tests/api/test_edge_cases.py` |
+| Migrations | Upgrade matches the models, downgrade is clean, child rows survive SQLite table rebuilds; also run on PostgreSQL | `tests/test_migrations.py` |
+| Scripts | `create_user` (password from the environment only) and idempotent `seed_samples` | `tests/test_scripts.py` |
+| Frontend | Pages with a mocked API: workspace, history, tasks, queue, datasets, analytics, disagreements, settings; form helpers | `frontend/src/**/*.test.ts(x)` |
+
+The backend suite uses in-memory SQLite by default. Set `TEST_DATABASE_URL` to a
+disposable PostgreSQL database to run the same tests there; CI does both.
+
