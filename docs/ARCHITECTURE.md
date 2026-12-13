@@ -228,9 +228,10 @@ never presented as misconduct findings.
 | Method & path | Role | Purpose |
 |---------------|------|---------|
 | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` | public / any | Account + JWT |
-| `GET/POST /projects`, `GET/PATCH /projects/{id}` | admin to write | Project settings, blind mode, QC config |
-| `GET/PUT /projects/{id}/criteria` | admin to write | Rubric and weights |
-| `GET /tasks`, `POST /tasks`, `GET /tasks/{id}` | reviewer+ to write | Task CRUD, filters, pagination |
+| `GET/POST /projects`, `GET/PATCH /projects/{id}` | any to read, admin to write | Project settings, blind mode, QC config |
+| `GET/PUT /projects/{id}/criteria` | any to read, admin to write | Rubric and weights; upsert by `key`, removing a criterion that has scores is refused (409) |
+| `GET/POST /tasks`, `GET/PATCH/DELETE /tasks/{id}` | reviewer+ | Task CRUD, filters, search, sort, pagination. Evaluators never read tasks directly (they would see model names); they use the blinded workspace |
+| `GET /users`, `PATCH /users/{id}` | admin | Role changes and deactivation (admins cannot demote themselves) |
 | `POST /tasks/{id}/assignments`, `GET /assignments/me`, `POST /assignments/next` | reviewer / evaluator | Task assignment and queue |
 | `GET /workspace/{assignment_id}` | owning evaluator | Blinded workspace payload |
 | `POST /evaluations`, `GET /evaluations`, `GET /evaluations/{id}` | evaluator (own) / reviewer (all) | Submit + history |
@@ -255,8 +256,11 @@ return `{items, total, page, page_size}`. Errors use a single envelope
   one transaction (all-or-nothing).
 * Code in prompts/responses is **stored and displayed as text only**; nothing submitted
   is ever executed by the server.
-* No credentials in the repo: `.env.example` lists variables, demo users are created by
-  the seed script with passwords read from the environment.
+* No credentials in the repo: `.env.example` lists variables. Public sign-up only ever
+  creates `evaluator` accounts; admins/reviewers are created with
+  `scripts/create_user.py`, which reads the password from `AIEP_PASSWORD` or a prompt,
+  never from a command-line argument.
+* Timestamps are stored and returned as explicit UTC on every database backend.
 
 ## 10. Frontend
 

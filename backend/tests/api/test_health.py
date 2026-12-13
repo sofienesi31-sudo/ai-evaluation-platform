@@ -10,7 +10,13 @@ def test_health_returns_ok(client):
 
 
 def test_openapi_schema_is_served(client):
-    assert client.get("/api/v1/openapi.json").status_code == 200
+    schema = client.get("/api/v1/openapi.json").json()
+    assert "/api/v1/auth/login" in schema["paths"]
+
+
+def test_unknown_route_uses_error_envelope(client):
+    body = client.get("/api/v1/does-not-exist").json()
+    assert body["error"]["code"] == "not_found"
 
 
 @pytest.mark.parametrize("secret", ["change-me", "short"])

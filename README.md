@@ -11,7 +11,12 @@ quality control.
 
 ```bash
 cd backend
-uv sync
-uv run pytest
-uv run uvicorn app.main:app --reload
+uv sync                                   # install dependencies
+uv run pytest                             # run the test suite
+uv run alembic upgrade head               # create the SQLite database
+uv run python -m scripts.create_user --email you@example.com --name "Your Name" --role admin
+uv run uvicorn app.main:app --reload      # API on http://localhost:8000, docs at /docs
 ```
+
+Configuration is read from environment variables or `backend/.env`; see
+[.env.example](.env.example).

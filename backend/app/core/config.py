@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
     cors_origins: list[str] = ["http://localhost:5173"]
     max_upload_bytes: int = 5 * 1024 * 1024
+    allow_registration: bool = True
+    sql_echo: bool = False
 
     def validate_for_runtime(self) -> None:
         """Refuse to run in production with an insecure secret."""
