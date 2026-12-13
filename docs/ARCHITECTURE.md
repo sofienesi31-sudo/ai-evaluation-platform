@@ -133,9 +133,10 @@ reached) → `reviewed` (adjudicated or accepted by a reviewer).
 
 ### 5.1 Blind evaluation
 
-1. When an evaluator opens a task, the service draws `presented_order` (`AB` or `BA`)
-   with a cryptographically random choice and persists it on the evaluator's assignment,
-   so reloading the page shows the same order.
+1. When a task is assigned (by a reviewer, or self-claimed via `POST /assignments/next`)
+   the service draws `presented_order` (`AB` or `BA`) with `secrets.choice` and stores
+   it on the assignment, so reloading the workspace always shows the same order.
+   Projects with blind mode off always use `AB` and show model names.
 2. The workspace payload labels the two sides **Response 1** (left) and **Response 2**
    (right) and contains *no* response IDs or model names — only an opaque assignment
    token.
@@ -148,6 +149,25 @@ reached) → `reviewed` (adjudicated or accepted by a reviewer).
 
 Position bias can later be measured directly because the stored `presented_order` lets
 us compare "left chosen" rates against "A chosen" rates.
+
+### 5.1a Submission rules
+
+* Only the assigned evaluator can open the workspace or submit; anyone else gets 404, so
+  assignment and evaluation ids cannot be probed.
+* Every criterion must be scored 1–5 for **both** responses, or marked N/A where the
+  criterion allows it. Unknown, duplicated or missing criteria are rejected with a
+  per-item error list.
+* The explanation must be at least 40 characters after trimming. Whether it names
+  specific strengths or errors is checked by human review and QC (Phase 6), not by the
+  server.
+* Duration is measured on the server: from the first workspace open to submission.
+  Evaluations submitted without opening the workspace (pure API use) have no duration.
+* One evaluation per evaluator per task (409 on a second attempt). A task becomes
+  `completed` once it has `annotations_per_task` evaluations; evaluated tasks can no
+  longer be edited or deleted.
+* History returns display-relative fields (left/right) to everyone. Canonical A/B
+  preference, A/B scores and model names are hidden from evaluators unless the project
+  is not blind or reveals identities after submission; reviewers always see them.
 
 ### 5.2 Rubric
 
@@ -232,7 +252,8 @@ never presented as misconduct findings.
 | `GET/PUT /projects/{id}/criteria` | any to read, admin to write | Rubric and weights; upsert by `key`, removing a criterion that has scores is refused (409) |
 | `GET/POST /tasks`, `GET/PATCH/DELETE /tasks/{id}` | reviewer+ | Task CRUD, filters, search, sort, pagination. Evaluators never read tasks directly (they would see model names); they use the blinded workspace |
 | `GET /users`, `PATCH /users/{id}` | admin | Role changes and deactivation (admins cannot demote themselves) |
-| `POST /tasks/{id}/assignments`, `GET /assignments/me`, `POST /assignments/next` | reviewer / evaluator | Task assignment and queue |
+| `POST/GET /tasks/{id}/assignments` | reviewer+ | Assign evaluators (duplicates skipped) |
+| `GET /assignments/me`, `POST /assignments/next?project_id=` | any | Own queue; self-claim the oldest task still needing annotators |
 | `GET /workspace/{assignment_id}` | owning evaluator | Blinded workspace payload |
 | `POST /evaluations`, `GET /evaluations`, `GET /evaluations/{id}` | evaluator (own) / reviewer (all) | Submit + history |
 | `POST /datasets/import`, `GET /datasets` | reviewer+ | JSON/JSONL import |

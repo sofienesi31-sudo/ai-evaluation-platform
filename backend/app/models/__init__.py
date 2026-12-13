@@ -5,6 +5,7 @@ from app.models.assignment import AnnotatorAssignment
 from app.models.dataset import Dataset
 from app.models.enums import (
     AssignmentStatus,
+    ConfidenceLevel,
     DatasetFormat,
     EvaluationStatus,
     Preference,
@@ -22,6 +23,7 @@ __all__ = [
     "Adjudication",
     "AnnotatorAssignment",
     "AssignmentStatus",
+    "ConfidenceLevel",
     "CriterionScore",
     "Dataset",
     "DatasetFormat",

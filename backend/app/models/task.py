@@ -33,6 +33,7 @@ class EvaluationTask(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         str_enum(TaskStatus, "task_status"), default=TaskStatus.PENDING, index=True
     )
 
+    project: Mapped["Project"] = relationship()  # noqa: F821
     responses: Mapped[list["Response"]] = relationship(
         back_populates="task", cascade="all, delete-orphan", order_by="Response.slot"
     )

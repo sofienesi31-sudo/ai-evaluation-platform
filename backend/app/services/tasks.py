@@ -5,7 +5,7 @@ from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import ConflictError, DomainValidationError, NotFoundError
-from app.models import Evaluation, EvaluationTask, Response, TaskStatus
+from app.models import AnnotatorAssignment, Evaluation, EvaluationTask, Response, TaskStatus
 from app.schemas.task import TaskCreate, TaskUpdate
 from app.services.projects import get_project
 
@@ -115,3 +115,21 @@ def delete_task(db: Session, task_id: uuid.UUID) -> None:
         raise ConflictError("Tasks with submitted evaluations cannot be deleted")
     db.delete(task)
     db.commit()
+
+
+def refresh_task_status(db: Session, task: EvaluationTask) -> None:
+    """Derive task status from its assignments and evaluations (adjudication: Phase 6)."""
+    if task.status is TaskStatus.REVIEWED:
+        return
+    db.flush()
+    evaluations = db.scalar(
+        select(func.count()).select_from(Evaluation).where(Evaluation.task_id == task.id)
+    )
+    if evaluations >= task.project.annotations_per_task:
+        task.status = TaskStatus.COMPLETED
+    elif db.scalar(
+        select(AnnotatorAssignment.id).where(AnnotatorAssignment.task_id == task.id).limit(1)
+    ):
+        task.status = TaskStatus.ASSIGNED
+    else:
+        task.status = TaskStatus.PENDING

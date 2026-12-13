@@ -109,3 +109,43 @@ def task_payload(project_id: str, **overrides) -> dict:
     }
     payload.update(overrides)
     return payload
+
+
+CRITERIA_KEYS = [
+    "factual_accuracy",
+    "instruction_following",
+    "relevance",
+    "completeness",
+    "logical_consistency",
+    "clarity",
+    "safety",
+]
+
+
+def rubric_scores(left: int | None = 5, right: int | None = 3, **overrides) -> list[dict]:
+    """Full rubric for both sides. Override one cell with e.g. safety_left=1, or None for N/A."""
+    items = []
+    for key in CRITERIA_KEYS:
+        for side, default in (("left", left), ("right", right)):
+            score = overrides.get(f"{key}_{side}", default)
+            items.append(
+                {
+                    "criterion_key": key,
+                    "side": side,
+                    "score": score,
+                    "not_applicable": score is None,
+                }
+            )
+    return items
+
+
+def submission(assignment_id: str, **overrides) -> dict:
+    body = {
+        "assignment_id": assignment_id,
+        "preference": "left_better",
+        "explanation": "Response 1 reverses the string correctly; Response 2 returns it unchanged.",
+        "confidence": "high",
+        "scores": rubric_scores(),
+    }
+    body.update(overrides)
+    return body

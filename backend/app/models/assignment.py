@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import ForeignKey, Index, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, UTCDateTime, UUIDPrimaryKeyMixin, str_enum
 from app.models.enums import AssignmentStatus, PresentedOrder
@@ -33,3 +33,6 @@ class AnnotatorAssignment(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     opened_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+    task: Mapped["EvaluationTask"] = relationship()  # noqa: F821
+    evaluator: Mapped["User"] = relationship(foreign_keys=[evaluator_id])  # noqa: F821

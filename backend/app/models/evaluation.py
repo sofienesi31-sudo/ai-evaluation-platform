@@ -49,6 +49,8 @@ class Evaluation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     overall_score_b: Mapped[float | None] = mapped_column(Float)
     qc_flags: Mapped[list] = mapped_column(JSON, default=list)
 
+    task: Mapped["EvaluationTask"] = relationship()  # noqa: F821
+    evaluator: Mapped["User"] = relationship()  # noqa: F821
     scores: Mapped[list["CriterionScore"]] = relationship(
         back_populates="evaluation", cascade="all, delete-orphan"
     )
@@ -79,3 +81,5 @@ class CriterionScore(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     justification: Mapped[str | None] = mapped_column(Text)
 
     evaluation: Mapped[Evaluation] = relationship(back_populates="scores")
+    criterion: Mapped["EvaluationCriterion"] = relationship()  # noqa: F821
+    response: Mapped["Response"] = relationship()  # noqa: F821

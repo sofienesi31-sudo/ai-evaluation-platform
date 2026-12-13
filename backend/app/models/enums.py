@@ -48,6 +48,24 @@ class Preference(StrEnum):
     CANNOT_DETERMINE = "cannot_determine"
 
 
+class ConfidenceLevel(StrEnum):
+    """Evaluator's self-reported confidence; stored as an integer 1-5 for analytics."""
+
+    VERY_LOW = "very_low"
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    VERY_HIGH = "very_high"
+
+    @property
+    def as_int(self) -> int:
+        return list(ConfidenceLevel).index(self) + 1
+
+    @classmethod
+    def from_int(cls, value: int) -> "ConfidenceLevel":
+        return list(cls)[value - 1]
+
+
 class EvaluationStatus(StrEnum):
     SUBMITTED = "submitted"
     FLAGGED = "flagged"
