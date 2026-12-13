@@ -53,8 +53,32 @@ describe("HistoryPage", () => {
     setup(person("evaluator"));
     const row = (await screen.findByRole("link", { name: "abcdef12" })).closest("tr")!;
     expect(row).toHaveTextContent("Response 2 is better");
-    expect(row).toHaveTextContent("40 / 90");
+    // An evaluator in a blind project sees scores in the order they saw the responses.
+    expect(row).toHaveTextContent("Response 1: 40");
+    expect(row).toHaveTextContent("Response 2: 90");
     expect(row).toHaveTextContent("Needs review");
+  });
+
+  it("shows reviewers scores in the same A/B terms as the verdict, whatever order the evaluator saw", async () => {
+    tokenStore.set("token");
+    mockApi({
+      "GET /api/v1/auth/me": () => ({ body: person("reviewer") }),
+      "GET /api/v1/projects": () => ({ body: [] }),
+      "GET /api/v1/users/directory": () => ({ body: [] }),
+      "GET /api/v1/evaluations": () => ({
+        body: {
+          // B was shown on the left; the evaluator preferred the right-hand response, which was A.
+          items: [{ ...EVALUATION, display_preference: "right_better", preference: "a_better", overall_score_left: 30, overall_score_right: 85, overall_score_a: 85, overall_score_b: 30, model_left: "model-beta", model_right: "model-alpha" }],
+          total: 1, page: 1, page_size: 20, pages: 1,
+        },
+      }),
+    });
+    renderRoutes([{ path: "/history", element: <HistoryPage /> }], "/history", { withAuth: true });
+    const row = (await screen.findByRole("link", { name: "abcdef12" })).closest("tr")!;
+    expect(row).toHaveTextContent("A is better (model-alpha)");
+    expect(row).toHaveTextContent("Response A: 85");
+    expect(row).toHaveTextContent("Response B: 30");
+    expect(row).not.toHaveTextContent("Response 1:");
   });
 
   it("restores filters from the URL and turns calendar days into a UTC range", async () => {

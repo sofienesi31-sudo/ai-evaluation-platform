@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router";
 
 import { evaluationsApi, usersApi } from "@/api/endpoints";
 import { queryKeys, useProjects } from "@/api/hooks";
-import type { DisplayPreference, EvaluationRead } from "@/api/types";
+import type { DisplayPreference } from "@/api/types";
 import { useAuth } from "@/auth/AuthContext";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -13,7 +13,6 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Pagination } from "@/components/ui/Pagination";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import {
-  CANONICAL_PREFERENCE_LABELS,
   CONFIDENCE_LABELS,
   CONFIDENCE_LEVELS,
   EVALUATION_STATUS_LABELS,
@@ -21,12 +20,13 @@ import {
   QC_RULE_LABELS,
   PREFERENCE_LABELS,
   formatDateTime,
-  formatScore,
   humanize,
   languageName,
 } from "@/lib/format";
 import { hasRole } from "@/lib/roles";
 import { useDebouncedValue } from "@/lib/useDebounced";
+
+import { ScorePair, selectedLabel } from "./evaluationLabels";
 
 const PAGE_SIZE = 20;
 const FILTER_KEYS = ["project_id", "display_preference", "confidence", "category", "language", "status", "evaluator_id", "q", "from", "to"] as const;
@@ -38,14 +38,6 @@ const SORTS = [
   { value: "duration_seconds", label: "Fastest first" },
   { value: "category", label: "Category" },
 ];
-
-function selectedLabel(e: EvaluationRead): string {
-  if (e.preference && (e.preference === "a_better" || e.preference === "b_better")) {
-    const model = e.display_preference === "left_better" ? e.model_left : e.model_right;
-    return `${CANONICAL_PREFERENCE_LABELS[e.preference]}${model ? ` (${model})` : ""}`;
-  }
-  return PREFERENCE_LABELS[e.display_preference];
-}
 
 export function HistoryPage() {
   const { user } = useAuth();
@@ -175,7 +167,7 @@ export function HistoryPage() {
                   <th className="px-4 py-2.5 font-medium">Task</th>
                   <th className="px-4 py-2.5 font-medium">Category</th>
                   <th className="px-4 py-2.5 font-medium">Selected response</th>
-                  <th className="px-4 py-2.5 text-center font-medium" title="Weighted overall score, Response 1 / Response 2">Scores</th>
+                  <th className="px-4 py-2.5 font-medium" title="Weighted overall score (0–100) of each response, in the same terms as the selected response">Scores</th>
                   <th className="px-4 py-2.5 font-medium">Confidence</th>
                   <th className="px-4 py-2.5 font-medium">Status</th>
                   {isReviewer && <th className="px-4 py-2.5 font-medium">Evaluator</th>}
@@ -195,8 +187,8 @@ export function HistoryPage() {
                       <Badge>{humanize(e.category)}</Badge> <span className="text-xs text-slate-500">{languageName(e.language)}</span>
                     </td>
                     <td className="px-4 py-2.5">{selectedLabel(e)}</td>
-                    <td className="px-4 py-2.5 text-center tabular-nums whitespace-nowrap">
-                      {formatScore(e.overall_score_left)} / {formatScore(e.overall_score_right)}
+                    <td className="px-4 py-2.5">
+                      <ScorePair evaluation={e} />
                     </td>
                     <td className="px-4 py-2.5">{CONFIDENCE_LABELS[e.confidence]}</td>
                     <td className="px-4 py-2.5">

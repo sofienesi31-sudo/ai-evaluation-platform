@@ -42,6 +42,12 @@ not real annotator data.
       <br><b>Adjudication.</b> A reviewer sees the real model names and every evaluation, then records the final label.
     </td>
   </tr>
+  <tr>
+    <td colspan="2">
+      <a href="docs/screenshots/history.png"><img src="docs/screenshots/history.png" alt="Evaluation history filtered to evaluations that need review, with verdicts, A and B scores, confidence and evaluator"></a>
+      <br><b>Evaluation history.</b> Filters live in the URL, so a view can be shared. Here: evaluations that quality checks sent for review.
+    </td>
+  </tr>
 </table>
 
 ## What it does

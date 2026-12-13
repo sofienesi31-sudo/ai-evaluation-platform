@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { ErrorState, LoadingState } from "@/components/ui/States";
 import {
-  CANONICAL_PREFERENCE_LABELS,
   CONFIDENCE_LABELS,
   EVALUATION_STATUS_LABELS,
   EVALUATION_STATUS_TONE,
@@ -22,6 +21,7 @@ import {
 } from "@/lib/format";
 import { hasRole } from "@/lib/roles";
 
+import { canonicalPreferenceLabel } from "./evaluationLabels";
 import { QualityFlagsCard } from "./QualityFlagsCard";
 
 export function EvaluationDetailPage() {
@@ -57,9 +57,10 @@ export function EvaluationDetailPage() {
           ["Submitted", formatDateTime(e.submitted_at)],
           ["Time spent", formatDuration(e.duration_seconds)],
           ["Selected", PREFERENCE_LABELS[e.display_preference]],
-          ["Canonical preference", e.preference ? CANONICAL_PREFERENCE_LABELS[e.preference] : "Hidden (blind project)"],
+          ["Canonical preference", canonicalPreferenceLabel(e) ?? "Hidden (blind project)"],
           ["Confidence", CONFIDENCE_LABELS[e.confidence]],
-          ["Overall scores", `${formatScore(e.overall_score_left)} / ${formatScore(e.overall_score_right)}`],
+          // The explanation and the rubric table below use the evaluator's own frame.
+          ["Overall scores", `Response 1: ${formatScore(e.overall_score_left)} · Response 2: ${formatScore(e.overall_score_right)}`],
         ].map(([label, value]) => (
           <div key={label}>
             <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{label}</p>
