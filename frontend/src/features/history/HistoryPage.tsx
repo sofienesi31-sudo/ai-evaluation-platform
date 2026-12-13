@@ -16,7 +16,9 @@ import {
   CANONICAL_PREFERENCE_LABELS,
   CONFIDENCE_LABELS,
   CONFIDENCE_LEVELS,
+  EVALUATION_STATUS_LABELS,
   EVALUATION_STATUS_TONE,
+  QC_RULE_LABELS,
   PREFERENCE_LABELS,
   formatDateTime,
   formatScore,
@@ -125,7 +127,7 @@ export function HistoryPage() {
           <SelectField label="Status" {...bind("status")}>
             <option value="">Any</option>
             <option value="submitted">Submitted</option>
-            <option value="flagged">Flagged</option>
+            <option value="flagged">Needs review</option>
             <option value="reviewed">Reviewed</option>
           </SelectField>
           <TextField label="From" type="date" {...bind("from")} />
@@ -197,7 +199,11 @@ export function HistoryPage() {
                       {formatScore(e.overall_score_left)} / {formatScore(e.overall_score_right)}
                     </td>
                     <td className="px-4 py-2.5">{CONFIDENCE_LABELS[e.confidence]}</td>
-                    <td className="px-4 py-2.5"><Badge tone={EVALUATION_STATUS_TONE[e.status]}>{humanize(e.status)}</Badge></td>
+                    <td className="px-4 py-2.5">
+                      <span title={e.qc_flags.map((f) => QC_RULE_LABELS[f.rule]).join(", ") || undefined}>
+                        <Badge tone={EVALUATION_STATUS_TONE[e.status]}>{EVALUATION_STATUS_LABELS[e.status]}</Badge>
+                      </span>
+                    </td>
                     {isReviewer && <td className="px-4 py-2.5 whitespace-nowrap">{e.evaluator_name}</td>}
                   </tr>
                 ))}

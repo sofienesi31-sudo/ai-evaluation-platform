@@ -31,6 +31,8 @@ EVALUATION_COLUMNS = [
     "overall_score_a",
     "overall_score_b",
     "qc_flags",
+    "reviewed_by",
+    "review_note",
     "explanation",
 ]
 
@@ -43,6 +45,7 @@ def _evaluations(db: Session, f: AnalyticsFilters) -> list[Evaluation]:
             joinedload(Evaluation.task).joinedload(EvaluationTask.project),
             joinedload(Evaluation.task).selectinload(EvaluationTask.responses),
             joinedload(Evaluation.evaluator),
+            joinedload(Evaluation.reviewed_by),
             selectinload(Evaluation.scores).joinedload(CriterionScore.criterion),
             selectinload(Evaluation.scores).joinedload(CriterionScore.response),
         )
@@ -75,6 +78,8 @@ def evaluation_record(e: Evaluation, dataset_names: dict) -> dict:
         "overall_score_a": e.overall_score_a,
         "overall_score_b": e.overall_score_b,
         "qc_flags": list(e.qc_flags or []),
+        "reviewed_by": e.reviewed_by.full_name if e.reviewed_by else None,
+        "review_note": e.review_note,
         "explanation": e.explanation,
         "scores": [
             {
@@ -91,7 +96,8 @@ def evaluation_record(e: Evaluation, dataset_names: dict) -> dict:
 
 def _flatten(record: dict, criterion_keys: list[str]) -> dict:
     row = {k: v for k, v in record.items() if k != "scores"}
-    row["qc_flags"] = ";".join(record["qc_flags"])
+    # CSV lists the rule names; JSON/JSONL keep each flag's full message.
+    row["qc_flags"] = ";".join(sorted({f["rule"] for f in record["qc_flags"]}))
     for s in record["scores"]:
         row[f"{s['response'].lower()}_{s['criterion']}"] = (
             "NA" if s["not_applicable"] else s["score"]

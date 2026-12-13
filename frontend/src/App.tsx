@@ -7,6 +7,8 @@ import { LoadingState } from "@/components/ui/States";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { DatasetsPage } from "@/features/datasets/DatasetsPage";
+import { DisagreementDetailPage } from "@/features/disagreements/DisagreementDetailPage";
+import { DisagreementsPage } from "@/features/disagreements/DisagreementsPage";
 import { EvaluationDetailPage } from "@/features/history/EvaluationDetailPage";
 import { HistoryPage } from "@/features/history/HistoryPage";
 import { QueuePage } from "@/features/queue/QueuePage";
@@ -45,6 +47,8 @@ export const routes: RouteObject[] = [
             children: [
               { path: "tasks", element: <TasksPage /> },
               { path: "datasets", element: <DatasetsPage /> },
+              { path: "disagreements", element: <DisagreementsPage /> },
+              { path: "disagreements/:taskId", element: <DisagreementDetailPage /> },
               {
                 path: "analytics",
                 // Code-split: Recharts is only downloaded by people who open Analytics.

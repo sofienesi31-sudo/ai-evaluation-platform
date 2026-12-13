@@ -79,6 +79,7 @@ describe("Evaluation workspace", () => {
     expect(screen.getByText("(safety cap)")).toBeInTheDocument();
   });
 
+  // Fills in the whole rubric with simulated typing, so it needs more than the 5 s default.
   it("submits a complete evaluation in display terms and shows the result", async () => {
     const { user, calls } = setup();
     await screen.findByRole("region", { name: "Response 1" });
@@ -108,7 +109,7 @@ describe("Evaluation workspace", () => {
     expect(body.scores).toContainEqual({ criterion_key: "clarity", side: "right", score: 2, not_applicable: false, justification: "Returns input unchanged" });
     // Model identities are revealed only after submitting, when the project allows it.
     expect(screen.getAllByText("model-alpha").length).toBeGreaterThan(0);
-  });
+  }, 15_000);
 
   it("asks before discarding unsubmitted work", async () => {
     const { user } = setup();

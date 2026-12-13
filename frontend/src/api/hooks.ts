@@ -17,6 +17,9 @@ export const queryKeys = {
   users: (params: object) => ["users", params] as const,
   datasets: (projectId?: string) => ["datasets", projectId ?? "all"] as const,
   analytics: (filters: object) => ["analytics", filters] as const,
+  agreement: (filters: object) => ["analytics", "agreement", filters] as const,
+  disagreements: (params: object) => ["disagreements", params] as const,
+  disagreement: (taskId: string) => ["disagreements", "detail", taskId] as const,
 };
 
 export function useProjects() {

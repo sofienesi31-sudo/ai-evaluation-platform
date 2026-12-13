@@ -48,9 +48,16 @@ class Evaluation(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     overall_score_a: Mapped[float | None] = mapped_column(Float)
     overall_score_b: Mapped[float | None] = mapped_column(Float)
     qc_flags: Mapped[list] = mapped_column(JSON, default=list)
+    # Set when a reviewer has looked at a flagged evaluation.
+    reviewed_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    review_note: Mapped[str | None] = mapped_column(Text)
 
     task: Mapped["EvaluationTask"] = relationship()  # noqa: F821
-    evaluator: Mapped["User"] = relationship()  # noqa: F821
+    evaluator: Mapped["User"] = relationship(foreign_keys=[evaluator_id])  # noqa: F821
+    reviewed_by: Mapped["User | None"] = relationship(foreign_keys=[reviewed_by_id])  # noqa: F821
     scores: Mapped[list["CriterionScore"]] = relationship(
         back_populates="evaluation", cascade="all, delete-orphan"
     )

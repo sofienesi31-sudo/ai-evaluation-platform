@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router";
 
 import { evaluationsApi } from "@/api/endpoints";
+import { useAuth } from "@/auth/AuthContext";
 import { queryKeys } from "@/api/hooks";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -10,6 +11,7 @@ import { ErrorState, LoadingState } from "@/components/ui/States";
 import {
   CANONICAL_PREFERENCE_LABELS,
   CONFIDENCE_LABELS,
+  EVALUATION_STATUS_LABELS,
   EVALUATION_STATUS_TONE,
   PREFERENCE_LABELS,
   formatDateTime,
@@ -18,9 +20,13 @@ import {
   humanize,
   languageName,
 } from "@/lib/format";
+import { hasRole } from "@/lib/roles";
+
+import { QualityFlagsCard } from "./QualityFlagsCard";
 
 export function EvaluationDetailPage() {
   const { evaluationId = "" } = useParams();
+  const { user } = useAuth();
   const query = useQuery({ queryKey: queryKeys.evaluation(evaluationId), queryFn: () => evaluationsApi.get(evaluationId) });
   if (query.isLoading) return <LoadingState />;
   if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
@@ -39,7 +45,7 @@ export function EvaluationDetailPage() {
       </Link>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="me-2 text-2xl font-semibold">Evaluation {e.id.slice(0, 8)}</h1>
-        <Badge tone={EVALUATION_STATUS_TONE[e.status]}>{humanize(e.status)}</Badge>
+        <Badge tone={EVALUATION_STATUS_TONE[e.status]}>{EVALUATION_STATUS_LABELS[e.status]}</Badge>
         <Badge>{humanize(e.category)}</Badge>
         <Badge>{languageName(e.language)}</Badge>
       </div>
@@ -61,6 +67,8 @@ export function EvaluationDetailPage() {
           </div>
         ))}
       </Card>
+
+      <QualityFlagsCard evaluation={e} canReview={hasRole(user?.role, "reviewer") && user?.id !== e.evaluator_id} />
 
       <Card>
         <CardHeader title="Explanation" />

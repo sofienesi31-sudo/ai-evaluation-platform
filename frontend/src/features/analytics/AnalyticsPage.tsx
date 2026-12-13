@@ -22,6 +22,7 @@ import {
   languageName,
 } from "@/lib/format";
 
+import { AgreementSection } from "./AgreementSection";
 import { ChartCard, DataTable } from "./ChartCard";
 import { CountBars, CriteriaChart, WinRateChart, pct } from "./charts";
 
@@ -67,7 +68,7 @@ function SegmentTable({ title, segments, format, models }: { title: string; segm
   );
 }
 
-function Report({ report }: { report: AnalyticsReport }) {
+function Report({ report, filters }: { report: AnalyticsReport; filters: AnalyticsFilters }) {
   const theme = useChartTheme();
   const models = useMemo(() => report.models.map((m) => m.model).sort(), [report.models]);
   const colors = seriesColors(models, theme);
@@ -285,6 +286,7 @@ function Report({ report }: { report: AnalyticsReport }) {
           />
         }
       />
+      <AgreementSection filters={filters} quality={report.quality} />
       <p className="text-xs text-slate-500">Computed from stored evaluations at {formatDateTime(report.generated_at)}.</p>
     </div>
   );
@@ -326,7 +328,7 @@ export function AnalyticsPage() {
     <div className="mx-auto max-w-7xl">
       <PageHeader
         title="Analytics"
-        description="Model comparisons and rubric statistics, computed from submitted evaluations."
+        description="Model comparisons, rubric statistics and inter-annotator agreement, computed from submitted evaluations."
         actions={
           <div role="group" aria-label="Export evaluations" className="flex items-center gap-1.5">
             <span className="me-1 text-sm text-slate-600 dark:text-slate-400">Export</span>
@@ -422,7 +424,7 @@ export function AnalyticsPage() {
         </Card>
       ) : (
         <div className={report.isPlaceholderData ? "opacity-60 transition-opacity" : undefined}>
-          <Report report={report.data} />
+          <Report report={report.data} filters={filters} />
         </div>
       )}
     </div>

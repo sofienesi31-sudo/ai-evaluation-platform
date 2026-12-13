@@ -243,36 +243,80 @@ Loading is O(evaluations in scope) in memory, which is fine at portfolio scale (
 thousands of rows); a larger deployment would push the per-model aggregates into SQL
 `GROUP BY`s or a materialised view.
 
-**Planned for Phase 6:**
+### 6.1 Inter-annotator agreement
+
+`GET /analytics/agreement` takes the same filters as `/analytics`. The statistics are
+pure functions in `app/analytics/agreement.py`, tested against published worked
+examples (Fleiss 1971: κ ≈ 0.210; a textbook 2×2 Cohen example: κ = 0.4). Labels are the
+five canonical preferences, treated as unordered categories.
 
 * **Raw agreement:** for each task with ≥2 evaluations, the share of evaluator pairs
-  that chose the same preference; reported as a mean over tasks.
-* **Cohen's κ:** for each pair of evaluators, computed over the tasks both labelled;
-  pairs with fewer than a minimum number of shared tasks (default 5) are reported as
-  "insufficient data" rather than a number.
-* **Fleiss' κ:** computed over tasks that share the most common number of raters
-  *n* ≥ 2 (Fleiss assumes a constant number of raters per item); the number of tasks
-  included/excluded is reported alongside the value.
-* Documented limitations: kappa paradox under skewed label prevalence, small-sample
-  instability, and that `cannot_determine` is treated as its own category.
+  that chose the same preference, averaged over tasks.
+* **Cohen's κ:** for each pair of evaluators, over the tasks both rated. Pairs with
+  fewer than 5 shared tasks are reported as `insufficient_data`; a pair who used one
+  identical label throughout has undefined κ (chance agreement is 1) and is reported
+  as `undefined`, never as 1.
+* **Fleiss' κ:** over the tasks that share the most common rater count *n* ≥ 2 (Fleiss
+  needs a constant number of raters per item); the tasks included and excluded are
+  reported with the value.
+* **Criterion agreement:** per criterion, the mean absolute difference between two
+  evaluators' scores for the same response, and the share of pairs within one point.
+  N/A ratings are not paired.
+* **Agreement with adjudication:** per evaluator, how often their preference matched
+  the adjudicated decision. Adjudicated tasks are the disputed ones, so this
+  understates overall accuracy.
+* κ readings use the Landis & Koch (1977) bands as a reading aid, not a quality bar.
 
-**Disagreement detection:** a task is flagged when its evaluations do not share a
-single preference, or when any criterion's scores span ≥ 3 points across evaluators.
+Limitations, also shown on the Analytics page: the kappa paradox (high raw agreement
+with low κ when one label dominates), instability on small samples, and that
+`cannot_determine` counts as an ordinary category.
+
+### 6.2 Disagreement review and adjudication
+
+A task with ≥2 evaluations is a disagreement when:
+
+| Reason | Meaning | Severity |
+|--------|---------|----------|
+| `conflict` | Some evaluators preferred A, others B | 3 |
+| `split` | Any other mix of preferences | 2 |
+| `score_spread` | Two evaluators scored the same response ≥3 points apart on one criterion (N/A ignored) | 1 |
+
+`GET /disagreements` lists them most severe first, with `open` / `resolved` / `all`
+filters and counts. `GET /disagreements/{task_id}` returns the task, both responses with
+their real labels, every evaluation with its scores, and the score spreads.
+
+`PUT /tasks/{task_id}/adjudication` records the final preference and a rationale (≥20
+characters) and sets the task to `reviewed`. A later decision replaces the earlier one
+and records the latest adjudicator. The original evaluations are never changed. A
+reviewer who evaluated the task cannot adjudicate it (403).
 
 ## 7. Quality control
 
-Rules are pure functions over an evaluation (plus the evaluator's recent history);
-thresholds live in `projects.qc_config`. Each rule emits a flag with a human-readable
-reason. Flags set the evaluation status to `flagged` for **human review** — they are
-never presented as misconduct findings.
+Rules are pure functions in `app/quality/rules.py` over a new submission and the
+evaluator's recent history. They run inside `POST /evaluations`; any flag sets the
+evaluation's status to `flagged` (shown as **Needs review**) and stores
+`{"rule", "message"}` entries in `qc_flags`. A flag routes the evaluation to a reviewer;
+it never rejects it and is never worded as misconduct. Messages use the evaluator's own
+terms (Response 1/2), because evaluators can read the flags on their own work.
 
-| Rule                  | Default trigger |
-|-----------------------|-----------------|
-| `missing_justification` | Low score (≤2) without a justification, or explanation under 40 chars |
-| `incomplete`          | Any non-N/A-able criterion left unscored |
-| `too_fast`            | `duration_seconds` below 20 s **and** below 25% of the evaluator's median |
-| `repetitive`          | Same explanation text (normalised) as ≥3 of the evaluator's last 10, or identical score vectors on ≥5 consecutive tasks |
-| `inconsistent`        | Preference contradicts the aggregate by ≥ 30 points, or `both_poor` while both overall scores ≥ 75 |
+Thresholds are a typed `QCConfig` stored in `projects.qc_config` (unknown keys and
+out-of-range values are refused with 422; missing keys take defaults). Admins edit them
+under Settings; changes apply to new submissions.
+
+| Rule | Default trigger |
+|------|-----------------|
+| `missing_justification` | More than 1 score of ≤2 without a note |
+| `too_fast` | Under 20 s. Once the evaluator has 5+ evaluations and their median is ≥20 s, only when also under 25% of that median, so a careful evaluator's occasional quick task is not flagged. A median under 20 s excuses nothing, so consistently rushed work keeps being flagged |
+| `repetitive` | The same normalised explanation as ≥3 of the evaluator's last 10, or identical rubric scores on 5 consecutive evaluations |
+| `inconsistent` | The preferred response scores ≥30 points below the other, `both_poor` with both scores ≥75, or `both_good` with both ≤25 |
+
+An incomplete rubric and an explanation under 20 characters are refused by request
+validation (§5.1a), so they never reach these rules.
+
+`POST /evaluations/{id}/review` (reviewer+, not for one's own evaluation) sets the status
+to `reviewed` and records the reviewer, time and an optional note; the flags stay on
+the record. `/analytics` reports flagged, awaiting-review and reviewed counts and flags
+per rule.
 
 ## 8. API surface (v1)
 
@@ -290,8 +334,10 @@ never presented as misconduct findings.
 | `POST /datasets/import` (multipart: `file`, `project_id`, `name`, `description`, `is_synthetic`, `dry_run`) | reviewer+ | JSON/JSONL import; all-or-nothing, 422 lists every invalid record with its line, 413 over the size limit, `dry_run` validates without saving |
 | `GET /datasets?project_id=`, `DELETE /datasets/{id}` | reviewer+ | List with progress counts; delete is refused (409) once any task has an evaluation |
 | `GET /analytics` | reviewer+ | Analytics report (§6), same filters as the export |
-| `GET /analytics/agreement` | reviewer+ | Agreement (Phase 6) |
-| `GET /disagreements`, `POST /tasks/{id}/adjudication` | reviewer+ | Disagreement review |
+| `GET /analytics/agreement` | reviewer+ | Agreement statistics (§6.1), same filters as `/analytics` |
+| `GET /disagreements?status=open\|resolved\|all&project_id=`, `GET /disagreements/{task_id}` | reviewer+ | Disagreement list and side-by-side detail (§6.2) |
+| `PUT /tasks/{id}/adjudication` | reviewer+ (not an evaluator of the task) | Record or revise the final decision; task becomes `reviewed` |
+| `POST /evaluations/{id}/review` | reviewer+ (not one's own) | Mark a flagged evaluation reviewed, with an optional note (§7) |
 | `GET /exports/evaluations?format=csv\|json\|jsonl` | reviewer+ | Evaluations with scores, filtered like `/analytics`. CSV has `a_<criterion>`/`b_<criterion>` columns (`NA` for not applicable), a UTF-8 BOM for Excel, and formula-injection escaping; JSON/JSONL nest scores with justifications |
 | `GET /exports/datasets/{id}?format=json\|jsonl` | reviewer+ | A dataset in the import format, so it can be re-imported |
 
@@ -316,6 +362,10 @@ return `{items, total, page, page_size}`. Errors use a single envelope
   `scripts/create_user.py`, which reads the password from `AIEP_PASSWORD` or a prompt,
   never from a command-line argument.
 * Timestamps are stored and returned as explicit UTC on every database backend.
+* Migrations on SQLite run with foreign-key enforcement off and end with
+  `PRAGMA foreign_key_check`: batch mode rebuilds a table by dropping it, and an
+  enforced `DROP` would cascade into every table that references it. A test upgrades a
+  populated database and checks that child rows survive.
 
 ## 10. Frontend
 
@@ -334,9 +384,12 @@ React 19 + TypeScript (strict) + Vite, Tailwind CSS v4, React Router 7 (data rou
 
 | `/datasets` | reviewer+ | Import (validate first, then import; every invalid record listed with its line), progress per dataset, export, delete with confirmation |
 | `/analytics` | reviewer+ | Filters kept in the URL, stat tiles, charts, segment tables and exports of the filtered evaluations |
+| `/disagreements`, `/disagreements/:taskId` | reviewer+ | Open/resolved/all tabs; task, both responses, every evaluation and a per-criterion score grid with wide spreads marked; adjudication form with confirmation |
 
-The disagreement review page is added in Phase 6; the navigation only lists pages
-that exist.
+The Analytics page adds an "Agreement and quality" section (tables, no charts: these
+are a handful of numbers best read with their sample sizes). The evaluation detail page
+shows quality flags and, for reviewers, the "Mark as reviewed" action. Admins edit the
+QC thresholds under Settings.
 
 **Charts** (Recharts, loaded only on the Analytics route) follow a few rules: one
 value axis per chart; thin bars with rounded ends anchored at the baseline; solid

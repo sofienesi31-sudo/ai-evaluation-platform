@@ -57,6 +57,15 @@ class ScoreRead(BaseModel):
     justification: str | None
 
 
+class QCFlag(BaseModel):
+    rule: str
+    message: str
+
+
+class ReviewRequest(BaseModel):
+    note: str | None = Field(default=None, max_length=2000)
+
+
 class EvaluationRead(BaseModel):
     """An evaluation, rendered for a specific viewer.
 
@@ -86,7 +95,10 @@ class EvaluationRead(BaseModel):
     explanation: str
     submitted_at: datetime
     duration_seconds: float | None
-    qc_flags: list
+    qc_flags: list[QCFlag]
+    reviewed_by_name: str | None = None
+    reviewed_at: datetime | None = None
+    review_note: str | None = None
 
 
 class EvaluationDetail(EvaluationRead):

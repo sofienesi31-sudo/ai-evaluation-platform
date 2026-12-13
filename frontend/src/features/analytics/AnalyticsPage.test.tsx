@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import type { AnalyticsReport, Project } from "@/api/types";
+import type { AgreementReport, AnalyticsReport, Project } from "@/api/types";
 import { mockApi } from "@/test/mockApi";
 import { renderRoutes } from "@/test/render";
 
@@ -61,7 +61,47 @@ export const REPORT: AnalyticsReport = {
     },
   ],
   daily_volume: [{ date: "2026-12-13", evaluations: 12 }],
+  quality: {
+    flagged: 3,
+    awaiting_review: 2,
+    reviewed: 1,
+    flagged_share: 0.25,
+    by_rule: [
+      { rule: "inconsistent", count: 2 },
+      { rule: "too_fast", count: 1 },
+    ],
+  },
   available: { categories: ["coding", "math"], languages: ["ar", "en"] },
+  generated_at: "2026-12-13T12:00:00Z",
+};
+
+export const AGREEMENT: AgreementReport = {
+  tasks_with_multiple_ratings: 6,
+  raw_agreement: { value: 0.8333, tasks: 6 },
+  fleiss: { value: 0.7714, interpretation: "substantial", raters_per_task: 2, tasks_included: 6, tasks_excluded: 1 },
+  pairs: [
+    {
+      evaluator_a: { id: "u1", name: "Eve Evaluator" },
+      evaluator_b: { id: "u2", name: "Sam Scorer" },
+      shared_tasks: 6,
+      raw_agreement: 0.8333,
+      kappa: 0.7692,
+      interpretation: "substantial",
+      status: "ok",
+    },
+    {
+      evaluator_a: { id: "u1", name: "Eve Evaluator" },
+      evaluator_b: { id: "u3", name: "Nia New" },
+      shared_tasks: 2,
+      raw_agreement: 0.5,
+      kappa: null,
+      interpretation: null,
+      status: "insufficient_data",
+    },
+  ],
+  criteria: [{ key: "clarity", name: "Clarity", position: 0, pairs: 12, mean_abs_difference: 0.42, within_one_point: 0.9167 }],
+  adjudication: [{ evaluator_id: "u1", name: "Eve Evaluator", tasks: 2, matches: 1, match_rate: 0.5 }],
+  min_shared_tasks: 5,
   generated_at: "2026-12-13T12:00:00Z",
 };
 
@@ -71,6 +111,7 @@ function setup(report: AnalyticsReport = REPORT, path = "/analytics") {
     "GET /api/v1/datasets": () => ({ body: [] }),
     "GET /api/v1/users/directory": () => ({ body: [{ id: "u1", full_name: "Eve Evaluator", email: "e@x", role: "evaluator" }] }),
     "GET /api/v1/analytics": () => ({ body: report }),
+    "GET /api/v1/analytics/agreement": () => ({ body: AGREEMENT }),
     "GET /api/v1/exports/evaluations": () => ({ raw: "x", headers: { "Content-Disposition": 'attachment; filename="e.csv"' } }),
   });
   const view = renderRoutes([{ path: "/analytics", element: <AnalyticsPage /> }], path);
@@ -135,6 +176,24 @@ describe("AnalyticsPage", () => {
       expect(call?.query.get("format")).toBe("jsonl");
       expect(call?.query.get("language")).toBe("ar");
     });
+  });
+
+  it("reports agreement and quality-control figures", async () => {
+    const { calls } = setup(REPORT, "/analytics?language=ar");
+    const tile = async (label: string) => (await screen.findByText(label, { selector: "p" })).parentElement!;
+    expect(await tile("Raw agreement")).toHaveTextContent("83%");
+    expect(await tile("Fleiss’ κ")).toHaveTextContent("0.77substantial · 6 task(s) with 2 raters, 1 excluded");
+    expect(await tile("Flagged for review")).toHaveTextContent("325% of evaluations");
+    expect(await tile("Awaiting review")).toHaveTextContent("2");
+
+    const pairs = screen.getByRole("table", { name: "Agreement between evaluator pairs" });
+    expect(within(pairs).getByRole("row", { name: /Sam Scorer/ })).toHaveTextContent("0.77");
+    expect(within(pairs).getByRole("row", { name: /Nia New/ })).toHaveTextContent("Fewer than 5 shared tasks");
+    expect(screen.getByRole("table", { name: "Evaluations flagged per rule" })).toHaveTextContent(
+      "Preference and scores disagree2",
+    );
+    // The agreement request carries the same filters as the report.
+    expect(calls.find((c) => c.path === "/api/v1/analytics/agreement")?.query.get("language")).toBe("ar");
   });
 
   it("warns when win rates rest on few decisive comparisons", async () => {

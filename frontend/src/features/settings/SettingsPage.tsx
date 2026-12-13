@@ -17,6 +17,7 @@ import { hasRole } from "@/lib/roles";
 import { type Theme, useTheme } from "@/theme/ThemeContext";
 
 import { ProjectSettingsCard } from "./ProjectSettingsCard";
+import { QualitySettingsCard } from "./QualitySettingsCard";
 import { RubricEditor } from "./RubricEditor";
 import { UsersCard } from "./UsersCard";
 
@@ -108,6 +109,7 @@ function ProjectAdmin() {
         <div className="grid gap-4 xl:grid-cols-2">
           <ProjectSettingsCard key={`settings-${project.id}`} project={project} />
           <RubricEditor key={`rubric-${project.id}`} projectId={project.id} />
+          <QualitySettingsCard key={`qc-${project.id}`} project={project} />
         </div>
       )}
       <CreateProjectDialog open={creating} onClose={() => setCreating(false)} onCreated={setSelected} />

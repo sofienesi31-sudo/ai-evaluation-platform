@@ -7,8 +7,10 @@ from datetime import UTC, date, datetime, time, timedelta
 from sqlalchemy import Select, and_, distinct, select
 from sqlalchemy.orm import Session, aliased
 
+from app.analytics.agreement import CriterionRating, Rating, agreement_report
 from app.analytics.metrics import EvalRow, ScoreRow, build_report
 from app.models import (
+    Adjudication,
     CriterionScore,
     Evaluation,
     EvaluationCriterion,
@@ -79,6 +81,8 @@ def load_rows(db: Session, f: AnalyticsFilters) -> list[EvalRow]:
             EvaluationTask.category,
             EvaluationTask.language,
             Evaluation.submitted_at,
+            Evaluation.status,
+            Evaluation.qc_flags,
         )
         .join(EvaluationTask, Evaluation.task_id == EvaluationTask.id)
         .join(User, User.id == Evaluation.evaluator_id)
@@ -101,6 +105,8 @@ def load_rows(db: Session, f: AnalyticsFilters) -> list[EvalRow]:
             category=row[11],
             language=row[12],
             submitted_on=row[13].astimezone(UTC).date(),
+            status=str(row[14]),
+            qc_rules=tuple(f.get("rule", "") for f in row[15] or []),
         )
         for row in db.execute(apply_filters(query, f))
     ]
@@ -143,3 +149,38 @@ def report(db: Session, f: AnalyticsFilters) -> dict:
         "available": available_filters(db, f.project_id),
         "generated_at": datetime.now(UTC),
     }
+
+
+def agreement(db: Session, f: AnalyticsFilters) -> dict:
+    rows = load_rows(db, f)
+    ratings = [Rating(r.task_id, r.evaluator_id, r.evaluator_name, r.preference) for r in rows]
+    scope = scoped_evaluation_ids(f)
+    criterion_rows = db.execute(
+        select(
+            Evaluation.task_id,
+            Evaluation.evaluator_id,
+            EvaluationCriterion.key,
+            EvaluationCriterion.name,
+            EvaluationCriterion.position,
+            Response.slot,
+            CriterionScore.score,
+        )
+        .join(Evaluation, CriterionScore.evaluation_id == Evaluation.id)
+        .join(EvaluationCriterion, CriterionScore.criterion_id == EvaluationCriterion.id)
+        .join(Response, CriterionScore.response_id == Response.id)
+        .where(CriterionScore.evaluation_id.in_(scope))
+    )
+    scores = [
+        CriterionRating(str(t), str(e), key, name, pos, slot.value, score)
+        for t, e, key, name, pos, slot, score in criterion_rows
+    ]
+    task_ids = {r.task_id for r in rows}
+    final = {
+        str(task_id): pref.value
+        for task_id, pref in db.execute(
+            select(Adjudication.task_id, Adjudication.final_preference).where(
+                Adjudication.task_id.in_([uuid.UUID(t) for t in task_ids])
+            )
+        )
+    }
+    return {**agreement_report(ratings, scores, final), "generated_at": datetime.now(UTC)}

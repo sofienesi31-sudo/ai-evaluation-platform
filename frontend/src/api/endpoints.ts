@@ -1,5 +1,7 @@
 import { api, download, type Query } from "./client";
 import type {
+  Adjudication,
+  AgreementReport,
   AnalyticsFilters,
   AnalyticsReport,
   Assignment,
@@ -7,12 +9,15 @@ import type {
   CriterionInput,
   Dataset,
   DirectoryUser,
+  DisagreementDetail,
+  DisagreementPage,
   EvaluationDetail,
   EvaluationRead,
   EvaluationSubmit,
   ExportFormat,
   ImportSummary,
   Page,
+  Preference,
   Project,
   ProjectSettings,
   QueueItem,
@@ -80,6 +85,15 @@ export const evaluationsApi = {
     api<EvaluationDetail>("/evaluations", { method: "POST", body }),
   list: (query: Query) => api<Page<EvaluationRead>>("/evaluations", { query }),
   get: (id: string) => api<EvaluationDetail>(`/evaluations/${id}`),
+  review: (id: string, note: string) =>
+    api<EvaluationDetail>(`/evaluations/${id}/review`, { method: "POST", body: { note } }),
+};
+
+export const disagreementsApi = {
+  list: (query: Query) => api<DisagreementPage>("/disagreements", { query }),
+  get: (taskId: string) => api<DisagreementDetail>(`/disagreements/${taskId}`),
+  adjudicate: (taskId: string, body: { final_preference: Preference; rationale: string }) =>
+    api<Adjudication>(`/tasks/${taskId}/adjudication`, { method: "PUT", body }),
 };
 
 export const datasetsApi = {
@@ -94,6 +108,8 @@ export const datasetsApi = {
 export const analyticsApi = {
   report: (filters: AnalyticsFilters) =>
     api<AnalyticsReport>("/analytics", { query: { ...filters } }),
+  agreement: (filters: AnalyticsFilters) =>
+    api<AgreementReport>("/analytics/agreement", { query: { ...filters } }),
   exportEvaluations: (filters: AnalyticsFilters, format: ExportFormat) =>
     download("/exports/evaluations", { ...filters, format }, `evaluations.${format}`),
 };

@@ -88,6 +88,19 @@ class DailyCount(BaseModel):
     evaluations: int
 
 
+class RuleCount(BaseModel):
+    rule: str
+    count: int
+
+
+class QualitySummary(BaseModel):
+    flagged: int
+    awaiting_review: int
+    reviewed: int
+    flagged_share: float | None
+    by_rule: list[RuleCount]
+
+
 class AvailableFilters(BaseModel):
     categories: list[str]
     languages: list[str]
@@ -104,5 +117,6 @@ class AnalyticsReport(BaseModel):
     by_language: list[SegmentStats]
     evaluators: list[EvaluatorStats]
     daily_volume: list[DailyCount]
+    quality: QualitySummary
     available: AvailableFilters
     generated_at: datetime

@@ -1,9 +1,11 @@
 import type {
   AssignmentStatus,
+  DisagreementReason,
   Confidence,
   DisplayPreference,
   EvaluationStatus,
   Preference,
+  QCRule,
   TaskStatus,
 } from "@/api/types";
 
@@ -52,6 +54,32 @@ export const EVALUATION_STATUS_TONE: Record<EvaluationStatus, Tone> = {
   submitted: "success",
   flagged: "warning",
   reviewed: "accent",
+};
+
+/** "Flagged" is shown as "Needs review": a flag asks for a second look, it is not a verdict. */
+export const EVALUATION_STATUS_LABELS: Record<EvaluationStatus, string> = {
+  submitted: "Submitted",
+  flagged: "Needs review",
+  reviewed: "Reviewed",
+};
+
+export const QC_RULE_LABELS: Record<QCRule, string> = {
+  missing_justification: "Low scores without notes",
+  too_fast: "Unusually fast",
+  repetitive: "Repeated content",
+  inconsistent: "Preference and scores disagree",
+};
+
+export const DISAGREEMENT_REASON_LABELS: Record<DisagreementReason, string> = {
+  conflict: "Opposite preferences",
+  split: "Mixed preferences",
+  score_spread: "Score spread",
+};
+
+export const DISAGREEMENT_REASON_TONE: Record<DisagreementReason, Tone> = {
+  conflict: "warning",
+  split: "info",
+  score_spread: "neutral",
 };
 
 export function humanize(value: string): string {

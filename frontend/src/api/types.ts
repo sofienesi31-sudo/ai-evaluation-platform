@@ -40,7 +40,31 @@ export interface ProjectSettings {
   annotations_per_task: number;
   safety_gate_threshold: number;
   safety_gate_cap: number;
-  qc_config: Record<string, unknown>;
+  qc_config: QCConfig;
+}
+
+/** Per-project quality-control thresholds (backend/app/quality/rules.py, QCConfig). */
+export interface QCConfig {
+  missing_justification: boolean;
+  low_score_threshold: number;
+  max_unjustified_low_scores: number;
+  too_fast: boolean;
+  too_fast_seconds: number;
+  too_fast_median_ratio: number;
+  min_history_for_median: number;
+  repetitive: boolean;
+  repetitive_window: number;
+  repetitive_min_matches: number;
+  straightline_run: number;
+  inconsistent: boolean;
+  inconsistency_gap: number;
+}
+
+export type QCRule = "missing_justification" | "too_fast" | "repetitive" | "inconsistent";
+
+export interface QCFlag {
+  rule: QCRule;
+  message: string;
 }
 
 export interface Project extends ProjectSettings {
@@ -226,7 +250,10 @@ export interface EvaluationRead {
   explanation: string;
   submitted_at: string;
   duration_seconds: number | null;
-  qc_flags: unknown[];
+  qc_flags: QCFlag[];
+  reviewed_by_name: string | null;
+  reviewed_at: string | null;
+  review_note: string | null;
 }
 
 export interface ScoreRead {
@@ -335,6 +362,13 @@ export interface AnalyticsReport {
   by_language: SegmentStats[];
   evaluators: EvaluatorStats[];
   daily_volume: { date: string; evaluations: number }[];
+  quality: {
+    flagged: number;
+    awaiting_review: number;
+    reviewed: number;
+    flagged_share: number | null;
+    by_rule: { rule: QCRule; count: number }[];
+  };
   available: { categories: string[]; languages: string[] };
   generated_at: string;
 }
@@ -350,3 +384,98 @@ export interface AnalyticsFilters {
 }
 
 export type ExportFormat = "csv" | "json" | "jsonl";
+
+// ---------------------------------------------------------------- agreement & review
+
+export type KappaStatus = "ok" | "insufficient_data" | "undefined";
+
+export interface PairAgreement {
+  evaluator_a: { id: string; name: string };
+  evaluator_b: { id: string; name: string };
+  shared_tasks: number;
+  raw_agreement: number | null;
+  kappa: number | null;
+  interpretation: string | null;
+  status: KappaStatus;
+}
+
+export interface AgreementReport {
+  tasks_with_multiple_ratings: number;
+  raw_agreement: { value: number | null; tasks: number };
+  fleiss: {
+    value: number | null;
+    interpretation: string | null;
+    raters_per_task: number | null;
+    tasks_included: number;
+    tasks_excluded: number;
+  };
+  pairs: PairAgreement[];
+  criteria: {
+    key: string;
+    name: string;
+    position: number;
+    pairs: number;
+    mean_abs_difference: number | null;
+    within_one_point: number | null;
+  }[];
+  adjudication: { evaluator_id: string; name: string; tasks: number; matches: number; match_rate: number | null }[];
+  min_shared_tasks: number;
+  generated_at: string;
+}
+
+export type DisagreementReason = "conflict" | "split" | "score_spread";
+export type DisagreementStatus = "open" | "resolved" | "all";
+
+export interface ScoreSpread {
+  criterion_key: string;
+  criterion_name: string;
+  slot: Slot;
+  low: number;
+  high: number;
+}
+
+export interface Adjudication {
+  final_preference: Preference;
+  rationale: string;
+  adjudicator_name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DisagreementSummary {
+  task_id: string;
+  task_external_id: string | null;
+  project_id: string;
+  category: string;
+  language: string;
+  prompt_preview: string;
+  evaluations: number;
+  preferences: Partial<Record<Preference, number>>;
+  reasons: DisagreementReason[];
+  severity: number;
+  widest_spread: ScoreSpread | null;
+  adjudication: Adjudication | null;
+}
+
+export interface DisagreementPage extends Page<DisagreementSummary> {
+  counts: { open: number; resolved: number; tasks_with_multiple_evaluations: number };
+}
+
+export interface DisagreementDetail {
+  task_id: string;
+  task_external_id: string | null;
+  project_id: string;
+  project_name: string;
+  status: TaskStatus;
+  prompt: string;
+  instructions: string;
+  reference_answer: string | null;
+  category: string;
+  language: string;
+  responses: { slot: Slot; model_name: string; content: string }[];
+  reasons: DisagreementReason[];
+  spreads: ScoreSpread[];
+  evaluations: EvaluationDetail[];
+  adjudication: Adjudication | null;
+  spread_threshold: number;
+}

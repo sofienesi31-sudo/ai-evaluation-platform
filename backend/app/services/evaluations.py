@@ -29,6 +29,7 @@ from app.models import (
     UserRole,
 )
 from app.schemas.evaluation import EvaluationDetail, EvaluationRead, EvaluationSubmit, ScoreRead
+from app.services.quality import quality_flags
 from app.services.tasks import get_task, refresh_task_status
 from app.services.workspace import find_submitted, get_owned_assignment
 
@@ -89,23 +90,37 @@ def submit_evaluation(db: Session, user: User, data: EvaluationSubmit) -> Evalua
         overall[slot_for_side(order, side)] = result.overall
 
     now = utcnow()
+    preference = to_canonical(order, data.preference)
+    duration = (
+        round((now - assignment.opened_at).total_seconds(), 3) if assignment.opened_at else None
+    )
+    flags = quality_flags(
+        db,
+        evaluator=user,
+        config=project.qc_config,
+        data=data,
+        order=order,
+        preference=preference,
+        duration_seconds=duration,
+        overall_a=overall[ResponseSlot.A],
+        overall_b=overall[ResponseSlot.B],
+    )
     evaluation = Evaluation(
         task_id=task.id,
         evaluator_id=user.id,
         assignment_id=assignment.id,
         presented_order=order,
-        preference=to_canonical(order, data.preference),
+        preference=preference,
         explanation=data.explanation,
         confidence=data.confidence.as_int,
-        status=EvaluationStatus.SUBMITTED,
+        # Flags route the evaluation to human review; they do not reject it.
+        status=EvaluationStatus.FLAGGED if flags else EvaluationStatus.SUBMITTED,
         started_at=assignment.opened_at,
         submitted_at=now,
-        duration_seconds=(
-            round((now - assignment.opened_at).total_seconds(), 3) if assignment.opened_at else None
-        ),
+        duration_seconds=duration,
         overall_score_a=overall[ResponseSlot.A],
         overall_score_b=overall[ResponseSlot.B],
-        qc_flags=[],
+        qc_flags=flags,
     )
     evaluation.scores = [
         CriterionScore(
@@ -149,6 +164,7 @@ def _base_query() -> Select:
             joinedload(Evaluation.task).joinedload(EvaluationTask.project),
             joinedload(Evaluation.task).selectinload(EvaluationTask.responses),
             joinedload(Evaluation.evaluator),
+            joinedload(Evaluation.reviewed_by),
         )
     )
 
@@ -204,6 +220,9 @@ def serialize(evaluation: Evaluation, viewer: User, *, detail: bool = False):
         "submitted_at": evaluation.submitted_at,
         "duration_seconds": evaluation.duration_seconds,
         "qc_flags": evaluation.qc_flags,
+        "reviewed_by_name": evaluation.reviewed_by.full_name if evaluation.reviewed_by else None,
+        "reviewed_at": evaluation.reviewed_at,
+        "review_note": evaluation.review_note,
     }
     if not detail:
         return EvaluationRead(**fields)

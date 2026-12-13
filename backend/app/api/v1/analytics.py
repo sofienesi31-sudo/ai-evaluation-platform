@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from app.api.deps import DbSession, ReviewerUser
 from app.core.errors import DomainValidationError
 from app.schemas.analytics import AnalyticsReport
+from app.schemas.review import AgreementReport
 from app.services import analytics as analytics_service
 from app.services.analytics import AnalyticsFilters
 
@@ -42,3 +43,9 @@ Filters = Annotated[AnalyticsFilters, Depends(analytics_filters)]
 def get_report(db: DbSession, _: ReviewerUser, filters: Filters):
     """Aggregate metrics over submitted evaluations, computed on request from stored data."""
     return analytics_service.report(db, filters)
+
+
+@router.get("/agreement", response_model=AgreementReport)
+def get_agreement(db: DbSession, _: ReviewerUser, filters: Filters):
+    """Inter-annotator agreement on overall preferences and per-criterion scores."""
+    return analytics_service.agreement(db, filters)

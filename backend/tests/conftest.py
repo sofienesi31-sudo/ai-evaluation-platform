@@ -48,12 +48,14 @@ def db(app) -> Iterator[Session]:
 def make_user(db: Session) -> Callable[..., User]:
     counter = {"n": 0}
 
-    def _make(role: UserRole = UserRole.EVALUATOR, email: str | None = None) -> User:
+    def _make(
+        role: UserRole = UserRole.EVALUATOR, email: str | None = None, full_name: str | None = None
+    ) -> User:
         counter["n"] += 1
         return create_user(
             db,
             email=email or f"{role.value}{counter['n']}@example.com",
-            full_name=f"{role.value.title()} {counter['n']}",
+            full_name=full_name or f"{role.value.title()} {counter['n']}",
             password=PASSWORD,
             role=role,
         )

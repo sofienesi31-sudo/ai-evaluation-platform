@@ -5,6 +5,7 @@ from app.api.v1 import (
     assignments,
     auth,
     datasets,
+    disagreements,
     evaluations,
     exports,
     projects,
@@ -25,5 +26,6 @@ for module in (
     datasets,
     analytics,
     exports,
+    disagreements,
 ):
     api_router.include_router(module.router)

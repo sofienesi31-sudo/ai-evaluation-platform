@@ -4,12 +4,19 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
-from app.api.deps import CurrentUser, DbSession, Pagination
+from app.api.deps import CurrentUser, DbSession, Pagination, ReviewerUser
+from app.core.errors import PermissionDeniedError
 from app.evaluation.blinding import DisplayPreference
 from app.models import ConfidenceLevel, EvaluationStatus, Preference
 from app.schemas.common import Page
-from app.schemas.evaluation import EvaluationDetail, EvaluationRead, EvaluationSubmit
+from app.schemas.evaluation import (
+    EvaluationDetail,
+    EvaluationRead,
+    EvaluationSubmit,
+    ReviewRequest,
+)
 from app.services import evaluations as evaluation_service
+from app.services.quality import review_evaluation
 
 router = APIRouter(prefix="/evaluations", tags=["evaluations"])
 
@@ -74,3 +81,20 @@ def list_evaluations(
 def get_evaluation(evaluation_id: uuid.UUID, db: DbSession, user: CurrentUser):
     evaluation = evaluation_service.get_evaluation(db, evaluation_id, user)
     return evaluation_service.serialize(evaluation, user, detail=True)
+
+
+@router.post("/{evaluation_id}/review", response_model=EvaluationDetail)
+def review(evaluation_id: uuid.UUID, body: ReviewRequest, db: DbSession, user: ReviewerUser):
+    """Mark an evaluation as reviewed (typically after looking into its QC flags).
+
+    The flags stay on the record for the audit trail; only the status changes. Reviewers
+    cannot review their own evaluations.
+    """
+    evaluation = evaluation_service.get_evaluation(db, evaluation_id, user)
+    if evaluation.evaluator_id == user.id:
+        raise PermissionDeniedError("You cannot review your own evaluation")
+    review_evaluation(db, evaluation_id, user, body.note)
+    db.expire_all()
+    return evaluation_service.serialize(
+        evaluation_service.get_evaluation(db, evaluation_id, user), user, detail=True
+    )

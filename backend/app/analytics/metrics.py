@@ -33,6 +33,8 @@ class EvalRow:
     category: str
     language: str
     submitted_on: date
+    status: str = "submitted"
+    qc_rules: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -240,6 +242,19 @@ def daily_volume(rows: list[EvalRow]) -> list[dict]:
     return [{"date": day.isoformat(), "evaluations": n} for day, n in sorted(counts.items())]
 
 
+def quality_summary(rows: list[EvalRow]) -> dict:
+    """Flag counts. A flag asks for a second look; it is not a verdict on the evaluation."""
+    flagged = [r for r in rows if r.qc_rules]
+    by_rule = Counter(rule for r in rows for rule in set(r.qc_rules))
+    return {
+        "flagged": len(flagged),
+        "awaiting_review": sum(r.status == "flagged" for r in rows),
+        "reviewed": sum(r.status == "reviewed" for r in rows),
+        "flagged_share": round(len(flagged) / len(rows), 4) if rows else None,
+        "by_rule": [{"rule": rule, "count": n} for rule, n in sorted(by_rule.items())],
+    }
+
+
 def build_report(rows: list[EvalRow], scores: list[ScoreRow]) -> dict:
     return {
         "overview": overview(rows),
@@ -252,4 +267,5 @@ def build_report(rows: list[EvalRow], scores: list[ScoreRow]) -> dict:
         "by_language": segment_breakdown(rows, lambda r: r.language),
         "evaluators": evaluator_activity(rows),
         "daily_volume": daily_volume(rows),
+        "quality": quality_summary(rows),
     }

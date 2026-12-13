@@ -4,6 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.quality.rules import QCConfig
 from app.schemas.common import ORMModel
 
 _KEY_RE = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
@@ -16,7 +17,7 @@ class ProjectBase(BaseModel):
     annotations_per_task: int = Field(default=1, ge=1, le=10)
     safety_gate_threshold: int = Field(default=2, ge=0, le=5)
     safety_gate_cap: float = Field(default=25.0, ge=0, le=100)
-    qc_config: dict = Field(default_factory=dict)
+    qc_config: QCConfig = Field(default_factory=QCConfig)
 
 
 class ProjectCreate(ProjectBase):
@@ -31,7 +32,9 @@ class ProjectUpdate(BaseModel):
     annotations_per_task: int | None = Field(default=None, ge=1, le=10)
     safety_gate_threshold: int | None = Field(default=None, ge=0, le=5)
     safety_gate_cap: float | None = Field(default=None, ge=0, le=100)
-    qc_config: dict | None = None
+    qc_config: QCConfig | None = Field(
+        default=None, description="Replaces the whole QC config; omitted keys take defaults"
+    )
 
 
 class ProjectRead(ProjectBase, ORMModel):
