@@ -15,11 +15,20 @@ uv sync                                   # install dependencies
 uv run pytest                             # run the test suite
 uv run alembic upgrade head               # create the SQLite database
 uv run python -m scripts.create_user --email you@example.com --name "Your Name" --role admin
+uv run python -m scripts.seed_samples     # optional: import the 50 synthetic sample tasks
 uv run uvicorn app.main:app --reload      # API on http://localhost:8000, docs at /docs
 ```
 
 Configuration is read from environment variables or `backend/.env`; see
 [.env.example](.env.example).
+
+## Sample data
+
+[sample_data/](sample_data/) holds 50 hand-written **synthetic** tasks (15 coding,
+10 factuality, 10 instruction following, 5 math, 10 multilingual in Arabic and French).
+Most contain a deliberately flawed response; the intended verdict and the flaws are
+documented per task in [sample_data/README.md](sample_data/README.md) and stored in each
+record's metadata, which evaluators never see. None of it is real model output.
 
 ## Frontend quick start
 

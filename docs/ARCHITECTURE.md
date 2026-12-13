@@ -209,11 +209,42 @@ overall       = (weighted_mean − 1) / 4 × 100   → 0–100 scale
 
 ## 6. Analytics & agreement
 
-All numbers are computed from stored rows at request time (SQL aggregation + pure
-Python for statistics); nothing is cached or hardcoded.
+All numbers are computed from stored rows at request time; nothing is cached or
+hardcoded. `app/services/analytics.py` loads the evaluations in scope (one query for
+evaluations with their task and model names, one for criterion scores) and
+`app/analytics/metrics.py` computes the statistics in pure functions, unit-tested
+against hand-computed values. Every aggregate reports its *n*, and a metric with no
+data is `null`, never 0.
 
-* **Overview:** totals, preference distribution, mean score per criterion per side,
-  counts by language/category, confidence distribution.
+**Implemented in Phase 5** (`GET /analytics`, filterable by project, dataset, category,
+language, evaluator and UTC date range):
+
+* **Overview:** evaluations, distinct tasks and evaluators, median time per evaluation,
+  mean confidence, mean overall score.
+* **Preference distribution** in canonical A/B terms (mapped back from the blinded
+  left/right order at submission time).
+* **Model comparison:** per model, comparisons, wins, losses, ties ("both good" /
+  "both poor") and "cannot determine" as separate counts. `win_rate = wins / (wins +
+  losses)`; ties are not counted as half wins, so the rate answers "when evaluators
+  picked a side, how often was it this model?". A 95% **Wilson score interval** is
+  reported because it behaves sensibly at small *n* and near 0 or 1, where the normal
+  approximation does not. The UI warns when a model has fewer than 10 decisive
+  comparisons. A task comparing a model with itself is excluded.
+* **Rubric:** mean 1–5 score per criterion, overall and per model, with N/A counted
+  separately and never averaged in.
+* **Segments:** per category and per language: volume, mean overall score, mean
+  score per model, mean confidence, share of "cannot determine".
+* **Distributions:** overall-score histogram (10-point bins, 100 in the last bin),
+  confidence levels, evaluations per UTC day.
+* **Evaluator activity:** volume, median duration, mean confidence and preference
+  spread per evaluator, presented as context for review, not as a quality verdict.
+
+Loading is O(evaluations in scope) in memory, which is fine at portfolio scale (tens of
+thousands of rows); a larger deployment would push the per-model aggregates into SQL
+`GROUP BY`s or a materialised view.
+
+**Planned for Phase 6:**
+
 * **Raw agreement:** for each task with ≥2 evaluations, the share of evaluator pairs
   that chose the same preference; reported as a mean over tasks.
 * **Cohen's κ:** for each pair of evaluators, computed over the tasks both labelled;
@@ -256,10 +287,13 @@ never presented as misconduct findings.
 | `GET /assignments/me`, `POST /assignments/next?project_id=` | any | Own queue; self-claim the oldest task still needing annotators |
 | `GET /workspace/{assignment_id}` | owning evaluator | Blinded workspace payload |
 | `POST /evaluations`, `GET /evaluations`, `GET /evaluations/{id}` | evaluator (own) / reviewer (all) | Submit + history |
-| `POST /datasets/import`, `GET /datasets` | reviewer+ | JSON/JSONL import |
-| `GET /analytics/overview`, `GET /analytics/agreement` | reviewer+ (evaluators see own) | Analytics |
+| `POST /datasets/import` (multipart: `file`, `project_id`, `name`, `description`, `is_synthetic`, `dry_run`) | reviewer+ | JSON/JSONL import; all-or-nothing, 422 lists every invalid record with its line, 413 over the size limit, `dry_run` validates without saving |
+| `GET /datasets?project_id=`, `DELETE /datasets/{id}` | reviewer+ | List with progress counts; delete is refused (409) once any task has an evaluation |
+| `GET /analytics` | reviewer+ | Analytics report (§6), same filters as the export |
+| `GET /analytics/agreement` | reviewer+ | Agreement (Phase 6) |
 | `GET /disagreements`, `POST /tasks/{id}/adjudication` | reviewer+ | Disagreement review |
-| `GET /exports/evaluations?format=csv\|json\|jsonl` | reviewer+ | Export |
+| `GET /exports/evaluations?format=csv\|json\|jsonl` | reviewer+ | Evaluations with scores, filtered like `/analytics`. CSV has `a_<criterion>`/`b_<criterion>` columns (`NA` for not applicable), a UTF-8 BOM for Excel, and formula-injection escaping; JSON/JSONL nest scores with justifications |
+| `GET /exports/datasets/{id}?format=json\|jsonl` | reviewer+ | A dataset in the import format, so it can be re-imported |
 
 Conventions: list endpoints take `page`, `page_size` (≤100), `sort`, and filters, and
 return `{items, total, page, page_size}`. Errors use a single envelope
@@ -298,8 +332,20 @@ React 19 + TypeScript (strict) + Vite, Tailwind CSS v4, React Router 7 (data rou
 | `/tasks` | reviewer+ | Task management: filters, create task, detail drawer with assignment and delete |
 | `/settings` | all; admin sections | Theme, profile; admins edit project settings, the rubric (weights shown as shares) and users |
 
-Pages for datasets, analytics and disagreement review are added in Phases 5–6; the
-navigation only lists pages that exist.
+| `/datasets` | reviewer+ | Import (validate first, then import; every invalid record listed with its line), progress per dataset, export, delete with confirmation |
+| `/analytics` | reviewer+ | Filters kept in the URL, stat tiles, charts, segment tables and exports of the filtered evaluations |
+
+The disagreement review page is added in Phase 6; the navigation only lists pages
+that exist.
+
+**Charts** (Recharts, loaded only on the Analytics route) follow a few rules: one
+value axis per chart; thin bars with rounded ends anchored at the baseline; solid
+hairline grids; a hover tooltip on every chart; a model keeps the same colour in every
+chart and under every filter (colour is assigned from the sorted model list, never by
+rank). The categorical colours are a fixed order checked with a colour-vision-deficiency
+validator in both themes, with separate steps for dark mode rather than an automatic
+inversion. Every chart has a table view with the same numbers, which is also what
+screen readers get.
 
 **Workspace design** (the priority screen):
 

@@ -1,6 +1,8 @@
 import clsx from "clsx";
 import {
+  BarChart3,
   ClipboardCheck,
+  Database,
   History,
   Inbox,
   LayoutDashboard,
@@ -25,6 +27,8 @@ const NAV: { to: string; label: string; icon: typeof Inbox; minimum: UserRole; e
   { to: "/queue", label: "My tasks", icon: Inbox, minimum: "evaluator" },
   { to: "/history", label: "History", icon: History, minimum: "evaluator" },
   { to: "/tasks", label: "Task management", icon: ListChecks, minimum: "reviewer" },
+  { to: "/datasets", label: "Datasets", icon: Database, minimum: "reviewer" },
+  { to: "/analytics", label: "Analytics", icon: BarChart3, minimum: "reviewer" },
   { to: "/settings", label: "Settings", icon: Settings, minimum: "evaluator" },
 ];
 

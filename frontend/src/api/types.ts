@@ -242,3 +242,111 @@ export interface ScoreRead {
 export interface EvaluationDetail extends EvaluationRead {
   scores: ScoreRead[];
 }
+
+// ------------------------------------------------------------------ datasets
+
+export interface Dataset {
+  id: string;
+  project_id: string;
+  name: string;
+  description: string;
+  source_filename: string | null;
+  source_format: "json" | "jsonl" | "manual";
+  is_synthetic: boolean;
+  task_count: number;
+  evaluated_task_count: number;
+  evaluation_count: number;
+  imported_by_name: string | null;
+  created_at: string;
+}
+
+export interface ImportSummary {
+  dry_run: boolean;
+  record_count: number;
+  categories: Record<string, number>;
+  languages: Record<string, number>;
+  dataset: Dataset | null;
+}
+
+export interface ImportProblem {
+  location: string;
+  message: string;
+}
+
+// ----------------------------------------------------------------- analytics
+
+export interface ModelStats {
+  model: string;
+  comparisons: number;
+  wins: number;
+  losses: number;
+  both_good: number;
+  both_poor: number;
+  cannot_determine: number;
+  win_rate: number | null;
+  win_rate_ci95: [number, number] | null;
+  mean_overall_score: number | null;
+}
+
+export interface CriterionStats {
+  key: string;
+  name: string;
+  position: number;
+  mean: number | null;
+  rated: number;
+  not_applicable: number;
+  by_model: { model: string; mean: number | null; rated: number }[];
+}
+
+export interface SegmentStats {
+  segment: string;
+  evaluations: number;
+  tasks: number;
+  mean_overall_score: number | null;
+  mean_confidence: number | null;
+  cannot_determine_share: number;
+  by_model: { model: string; mean_overall_score: number | null; responses: number }[];
+}
+
+export interface EvaluatorStats {
+  evaluator_id: string;
+  name: string;
+  evaluations: number;
+  median_duration_seconds: number | null;
+  mean_confidence: number | null;
+  preferences: Record<Preference, number>;
+}
+
+export interface AnalyticsReport {
+  overview: {
+    evaluations: number;
+    tasks: number;
+    evaluators: number;
+    median_duration_seconds: number | null;
+    mean_confidence: number | null;
+    mean_overall_score: number | null;
+  };
+  preferences: { preference: Preference; count: number; share: number | null }[];
+  confidence: { confidence: number; count: number }[];
+  score_histogram: { start: number; end: number; count: number }[];
+  models: ModelStats[];
+  criteria: CriterionStats[];
+  by_category: SegmentStats[];
+  by_language: SegmentStats[];
+  evaluators: EvaluatorStats[];
+  daily_volume: { date: string; evaluations: number }[];
+  available: { categories: string[]; languages: string[] };
+  generated_at: string;
+}
+
+export interface AnalyticsFilters {
+  project_id?: string;
+  dataset_id?: string;
+  category?: string;
+  language?: string;
+  evaluator_id?: string;
+  date_from?: string;
+  date_to?: string;
+}
+
+export type ExportFormat = "csv" | "json" | "jsonl";

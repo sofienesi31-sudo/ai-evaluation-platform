@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 
 import { tasksApi } from "@/api/endpoints";
 import { queryKeys, useProjects } from "@/api/hooks";
@@ -29,7 +30,8 @@ const SORTS = [
 
 export function TasksPage() {
   const projects = useProjects();
-  const [filters, setFilters] = useState({ project_id: "", status: "", category: "", language: "", q: "", sort: "-created_at" });
+  const [searchParams] = useSearchParams();
+  const [filters, setFilters] = useState({ project_id: searchParams.get("project_id") ?? "", status: "", category: "", language: "", q: "", sort: "-created_at" });
   const [page, setPage] = useState(1);
   const [openTask, setOpenTask] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);

@@ -64,10 +64,12 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
-export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function send(path: string, options: RequestOptions, accept: string): Promise<Response> {
   const token = tokenStore.get();
-  const headers: Record<string, string> = { Accept: "application/json" };
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  const headers: Record<string, string> = { Accept: accept };
+  const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
+  // For FormData the browser sets the multipart Content-Type (with its boundary) itself.
+  if (options.body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let response: Response;
@@ -75,7 +77,12 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     response = await fetch(buildUrl(path, options.query), {
       method: options.method ?? "GET",
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body:
+        options.body === undefined
+          ? undefined
+          : isForm
+            ? (options.body as FormData)
+            : JSON.stringify(options.body),
       signal: options.signal,
     });
   } catch (error) {
@@ -83,10 +90,8 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     throw new ApiError(0, "network_error", "Cannot reach the server. Check your connection.");
   }
 
-  if (response.status === 204) return undefined as T;
-  const payload = await response.json().catch(() => null);
-
   if (!response.ok) {
+    const payload = await response.json().catch(() => null);
     const envelope = payload?.error;
     if (response.status === 401 && token) {
       tokenStore.clear();
@@ -99,5 +104,35 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       envelope?.details ?? null,
     );
   }
-  return payload as T;
+  return response;
+}
+
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await send(path, options, "application/json");
+  if (response.status === 204) return undefined as T;
+  return (await response.json().catch(() => null)) as T;
+}
+
+/** Filename from a Content-Disposition header, if present. */
+export function filenameFrom(disposition: string | null, fallback: string): string {
+  const match = disposition?.match(/filename="?([^";]+)"?/i);
+  return match?.[1] ?? fallback;
+}
+
+/**
+ * Download an authenticated file. A plain link cannot send the bearer token, so the file is
+ * fetched, turned into a temporary object URL and saved through a hidden anchor.
+ */
+export async function download(path: string, query: Query, fallbackName: string): Promise<string> {
+  const response = await send(path, { query }, "*/*");
+  const name = filenameFrom(response.headers.get("Content-Disposition"), fallbackName);
+  const url = URL.createObjectURL(await response.blob());
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = name;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+  return name;
 }

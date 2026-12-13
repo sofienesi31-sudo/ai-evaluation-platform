@@ -3,8 +3,10 @@ import type { RouteObject } from "react-router";
 
 import { RequireAuth, RequireRole } from "@/auth/guards";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { LoadingState } from "@/components/ui/States";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
+import { DatasetsPage } from "@/features/datasets/DatasetsPage";
 import { EvaluationDetailPage } from "@/features/history/EvaluationDetailPage";
 import { HistoryPage } from "@/features/history/HistoryPage";
 import { QueuePage } from "@/features/queue/QueuePage";
@@ -40,7 +42,16 @@ export const routes: RouteObject[] = [
           { path: "settings", element: <SettingsPage /> },
           {
             element: <RequireRole minimum="reviewer" />,
-            children: [{ path: "tasks", element: <TasksPage /> }],
+            children: [
+              { path: "tasks", element: <TasksPage /> },
+              { path: "datasets", element: <DatasetsPage /> },
+              {
+                path: "analytics",
+                // Code-split: Recharts is only downloaded by people who open Analytics.
+                lazy: async () => ({ Component: (await import("@/features/analytics/AnalyticsPage")).AnalyticsPage }),
+                hydrateFallbackElement: <LoadingState label="Loading analytics…" />,
+              },
+            ],
           },
           { path: "*", element: <NotFound /> },
         ],

@@ -1,12 +1,17 @@
-import { api, type Query } from "./client";
+import { api, download, type Query } from "./client";
 import type {
+  AnalyticsFilters,
+  AnalyticsReport,
   Assignment,
   Criterion,
   CriterionInput,
+  Dataset,
   DirectoryUser,
   EvaluationDetail,
   EvaluationRead,
   EvaluationSubmit,
+  ExportFormat,
+  ImportSummary,
   Page,
   Project,
   ProjectSettings,
@@ -75,4 +80,20 @@ export const evaluationsApi = {
     api<EvaluationDetail>("/evaluations", { method: "POST", body }),
   list: (query: Query) => api<Page<EvaluationRead>>("/evaluations", { query }),
   get: (id: string) => api<EvaluationDetail>(`/evaluations/${id}`),
+};
+
+export const datasetsApi = {
+  list: (projectId?: string) => api<Dataset[]>("/datasets", { query: { project_id: projectId } }),
+  import: (form: FormData) =>
+    api<ImportSummary>("/datasets/import", { method: "POST", body: form }),
+  remove: (id: string) => api<void>(`/datasets/${id}`, { method: "DELETE" }),
+  download: (dataset: Dataset, format: "json" | "jsonl") =>
+    download(`/exports/datasets/${dataset.id}`, { format }, `dataset.${format}`),
+};
+
+export const analyticsApi = {
+  report: (filters: AnalyticsFilters) =>
+    api<AnalyticsReport>("/analytics", { query: { ...filters } }),
+  exportEvaluations: (filters: AnalyticsFilters, format: ExportFormat) =>
+    download("/exports/evaluations", { ...filters, format }, `evaluations.${format}`),
 };
